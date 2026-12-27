@@ -1,0 +1,124 @@
+name: Compilar juego Unity
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag del release con el .zip (vacío = el último)"
+        required: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        plataforma: [WebGL, StandaloneWindows64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Liberar espacio
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+
+      - name: Descargar y abrir el .zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download ${TAG:+"$TAG"} --pattern '*.zip' --dir "$RUNNER_TEMP/zip"
+          ZIP=$(find "$RUNNER_TEMP/zip" -name '*.zip' ! -name 'juego-windows.zip' | head -n 1)
+          [ -n "$ZIP" ] || { echo "::error::El release no tiene un .zip"; exit 1; }
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/src"
+          VERSION=$(find "$RUNNER_TEMP/src" -path '*/ProjectSettings/ProjectVersion.txt' ! -path '*/__MACOSX/*' | head -n 1)
+          [ -n "$VERSION" ] || { echo "::error::No es un proyecto de Unity (faltan Assets y ProjectSettings)"; exit 1; }
+          mv "$(dirname "$(dirname "$VERSION")")" project
+          rm -rf project/Library project/Temp
+          mkdir -p project/Assets/Editor
+          cat > project/Assets/Editor/AjusteWeb.cs <<'CS'
+          using UnityEditor;
+          using UnityEditor.Build;
+          using UnityEditor.Build.Reporting;
+
+          class AjusteWeb : IPreprocessBuildWithReport
+          {
+              public int callbackOrder { get { return 0; } }
+              public void OnPreprocessBuild(BuildReport report)
+              {
+                  // Necesario para que WebGL cargue en GitHub Pages
+                  PlayerSettings.WebGL.decompressionFallback = true;
+              }
+          }
+          CS
+
+      - uses: game-ci/unity-builder@v6
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: project
+          targetPlatform: ${{ matrix.plataforma }}
+          buildName: juego
+          versioning: None
+          allowDirtyBuild: true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.plataforma }}
+          path: build/${{ matrix.plataforma }}
+
+  publicar:
+    needs: compilar
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: salida
+
+      - name: Armar la página
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir sitio
+          BOTONES=""
+          if [ -d salida/WebGL ]; then
+            INDEX=$(find salida/WebGL -name index.html | head -n 1)
+            cp -r "$(dirname "$INDEX")" sitio/jugar
+            BOTONES='<a href="jugar/">Jugar en el navegador</a>'
+          fi
+          if [ -d salida/StandaloneWindows64 ]; then
+            (cd salida/StandaloneWindows64 && zip -qr ../../juego-windows.zip .)
+            T=${TAG:-$(gh release view --json tagName -q .tagName)}
+            gh release upload "$T" juego-windows.zip --clobber
+            URL=$(gh release view "$T" --json assets -q '.assets[] | select(.name=="juego-windows.zip") | .url')
+            BOTONES="$BOTONES<a href=\"$URL\">Descargar para Windows (.exe)</a>"
+          fi
+          [ -n "$BOTONES" ] || { echo "::error::No se compiló ninguna versión"; exit 1; }
+          cat > sitio/index.html <<HTML
+          <!DOCTYPE html>
+          <html lang="es"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>Mi juego</title>
+          <style>
+          body{font-family:system-ui;background:#111;color:#eee;text-align:center;padding:40px 16px}
+          a{display:block;max-width:320px;margin:16px auto;padding:16px;border-radius:12px;background:#4f46e5;color:#fff;text-decoration:none}
+          </style></head>
+          <body><h1>Mi juego</h1>$BOTONES</body></html>
+          HTML
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: sitio
+
+      - id: pages
+        uses: actions/deploy-pages@v4
