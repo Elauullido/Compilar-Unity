@@ -192,7 +192,7 @@ public partial class CanteraBrava
         Letra(new Rect(papel.x, 240, 500, 24), "- - - - - - - - - - - - - - - - - - - -", 18, Tinta);
         Letra(new Rect(papel.x, 264, 500, 50), "Debes $" + System.Math.Ceiling(deuda), 40, new Color(0.72f, 0.1f, 0.08f));
         Letra(new Rect(papel.x + 45, 320, 410, 66), "\"Pica, rompe alcancías y alimenta el hoyo. Y me pagas.\"\n— Don Codicia", 18, Tinta);
-        Letra(new Rect(papel.x + 45, 398, 410, 50), "Las piedras de la bolsa solo se cobran si las echas al hoyo.", 16, new Color(0.4f, 0.22f, 0.55f));
+        Letra(new Rect(papel.x + 45, 398, 410, 50), "Aprieta E o AGARRAR para recoger, y echa las piedras al hoyo.", 16, new Color(0.4f, 0.22f, 0.55f));
 
         Jarra(w / 2 - 300, h - 108, 92);
         Jarra(w / 2 + 300, h - 108, 92);

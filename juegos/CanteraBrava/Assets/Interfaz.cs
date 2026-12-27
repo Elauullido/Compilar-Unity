@@ -23,7 +23,8 @@ public partial class CanteraBrava
         Nuevo(0, "cerdos", "rocas", 1, 2, "Alcancías", 6, 45, 1.8f, "Salen más cerditos con monedas"),
         Nuevo(0, "cerdooro", "cerdos", 1, 3, "Cerdo dorado", 3, 250, 2.2f, "Alcancías doradas: 5 veces más"),
         Nuevo(0, "iman", "bolsa", 2, 2, "Imán", 5, 40, 1.8f, "Recoges desde más lejos"),
-        Nuevo(0, "gloton", "iman", 2, 3, "Hoyo glotón", 10, 120, 1.7f, "El hoyo paga 20% más"),
+        Nuevo(0, "auto", "iman", 2, 3, "Recoger solo", 1, 200, 1, "Lo cercano se agarra solo. Se puede apagar"),
+        Nuevo(0, "gloton", "auto", 2, 4, "Hoyo glotón", 10, 120, 1.7f, "El hoyo paga 20% más"),
         Nuevo(0, "robot", "botas", 3, 2, "Robot minero", 5, 150, 2.1f, "Un robot pica solo"),
         Nuevo(0, "motor", "robot", 3, 3, "Motor turbo", 5, 200, 1.9f, "Robots más rápidos y fuertes"),
         // Herramientas
@@ -33,7 +34,7 @@ public partial class CanteraBrava
         Nuevo(1, "dinamita", "critico", 0, 3, "Dinamita", 4, 300, 2.1f, "A veces explota al romper"),
         Nuevo(1, "phierro", "filo", 1.5f, 1, "Pico de hierro", 1, 90, 1, "Rompe hierro"),
         Nuevo(1, "mazo", "phierro", 1.5f, 2, "Mazo", 1, 400, 1, "Rompe oro y golpea en área"),
-        Nuevo(1, "taladro", "mazo", 1, 3, "Taladro", 1, 1100, 1, "Mantén apretado. Rompe oro"),
+        Nuevo(1, "taladro", "mazo", 1, 3, "Taladro", 1, 1100, 1, "El más rápido. Rompe oro"),
         Nuevo(1, "pdiamante", "mazo", 2, 3, "Pico de diamante", 1, 2800, 1, "Rompe diamante"),
         Nuevo(1, "onda", "filo", 3, 1, "Onda de choque", 3, 180, 2.4f, "Cada golpe daña rocas cercanas"),
     };
@@ -41,6 +42,7 @@ public partial class CanteraBrava
 
     readonly Dictionary<string, int> niveles = new Dictionary<string, int>();
     int tab;
+    string carpetaPrueba;
     Nodo elegido;
 
     int N(string id) { int v; return niveles.TryGetValue(id, out v) ? v : 0; }
@@ -109,7 +111,8 @@ public partial class CanteraBrava
             {
                 Vector2 g = new Vector2(t.position.x / Esc, (alto - t.position.y) / Esc);
                 float w = Screen.width / Esc, h = alto / Esc;
-                if (g.x > w - 210 && g.y > h - 210) { dedoPicar = t.fingerId; picaTactil = true; }
+                if (g.x > w - 200 && g.y > h - 210) picaTactil = true;
+                else if (g.x > w - 370 && g.x <= w - 200 && g.y > h - 210) agarraTactil = true;
                 else if (t.position.x < Screen.width * 0.4f && t.position.y < alto * 0.65f && dedoMover < 0) { dedoMover = t.fingerId; origen = t.position; }
                 else if (dedoMirar < 0 && t.position.y < alto * 0.8f) dedoMirar = t.fingerId;
             }
@@ -121,7 +124,6 @@ public partial class CanteraBrava
             }
             if (fin && t.fingerId == dedoMover) dedoMover = -1;
             if (fin && t.fingerId == dedoMirar) dedoMirar = -1;
-            if (fin && t.fingerId == dedoPicar) dedoPicar = -1;
         }
     }
 
@@ -202,7 +204,14 @@ public partial class CanteraBrava
         {
             Fondo(new Rect(w - 190, h - 190, 150, 110), new Color(1, 1, 1, 0.25f));
             Texto(new Rect(w - 190, h - 190, 150, 110), "PICAR", 30, Color.white);
+            bool hay = botines.Exists(AlAlcance);
+            Fondo(new Rect(w - 355, h - 190, 150, 110), hay ? new Color(0.3f, 0.85f, 0.4f, 0.5f) : new Color(1, 1, 1, 0.18f));
+            Texto(new Rect(w - 355, h - 190, 150, 110), "AGARRAR", 26, Color.white);
         }
+        else if (botines.Exists(AlAlcance)) Texto(new Rect(w / 2 - 200, h / 2 + 90, 400, 34), "E o clic derecho: AGARRAR", 22, new Color(0.6f, 1f, 0.6f));
+        // Interruptor de la mejora de recoger solo
+        if (N("auto") > 0 && BotonBar(new Rect(w - 242, 78, 230, 46), "Recoger solo: " + (autoActivo ? "SÍ" : "NO") + (tactil ? "" : " (R)"),
+            autoActivo ? new Color(0.25f, 0.55f, 0.22f) : new Color(0.55f, 0.2f, 0.15f), 17)) CambiarAuto();
         if (Time.time < avisoHasta) Texto(new Rect(w / 2 - 350, 100, 700, 40), aviso, 24, Color.white);
     }
 
@@ -282,13 +291,18 @@ public partial class CanteraBrava
             ColocarCamara(0);
             yield return null;
             for (int i = 0; i < 30 && r.viva; i++) { Golpear(); yield return new WaitForSeconds(Pausa + 0.02f); }
+            yield return new WaitForSeconds(1.2f);
+            if (k == 0) { Debug.Log("PRUEBA sin apretar, bolsa: " + enBolsa + " en el suelo: " + botines.Count); yield return Foto(carpetaPrueba, "2b-en-el-suelo"); }
+            Agarrar();
             yield return new WaitForSeconds(0.9f);
+            if (k == 0) Debug.Log("PRUEBA tras apretar, bolsa: " + enBolsa);
         }
     }
 
     IEnumerator Prueba(string carpeta)
     {
         yield return new WaitForSeconds(3);
+        carpetaPrueba = carpeta;
         yield return Foto(carpeta, "1-inicio");
         Empezar();
         yield return Foto(carpeta, "2-ronda");
@@ -327,8 +341,11 @@ public partial class CanteraBrava
         yield return Foto(carpeta, "10-alcancia");
         double antes = plata;
         for (int i = 0; i < 20 && cerdo.viva; i++) { Golpear(); yield return new WaitForSeconds(0.5f); }
+        yield return new WaitForSeconds(1);
+        Agarrar();
         yield return new WaitForSeconds(2);
         Debug.Log("PRUEBA alcancia: +" + (plata - antes) + " robots: " + robots.Count);
+        autoActivo = false;
         tactil = true;
         yield return Foto(carpeta, "11-celular");
         tactil = false;

@@ -9,7 +9,7 @@ public partial class CanteraBrava : MonoBehaviour
     // tipo: 0 piedra, 1 cobre, 2 hierro, 3 oro, 4 diamante, 5 alcancia
     class Roca { public Transform t; public int tipo; public float vida, vidaMax, reaparece, golpe; public bool viva, dorada; }
     // Lo que sale volando al romper algo y se recoge
-    class Botin { public Transform t; public Vector3 v; public double valor; public bool moneda, alHoyo; public float edad; }
+    class Botin { public Transform t; public Vector3 v; public double valor; public bool moneda, alHoyo, vuela; public float edad; }
     class Trozo { public Transform t; public Vector3 v; public float muere; }
     class Flotante { public Vector3 p; public string s; public Color c; public float muere; }
     class Robot { public Transform t, brazo; public Roca meta; public float golpe; }
@@ -48,7 +48,7 @@ public partial class CanteraBrava : MonoBehaviour
     float yaw, pitch = 10, proximo, anim, temblor, avisoHasta, entrega;
     string aviso = "";
     Vector3 pos;
-    bool tactil, probando, picaTactil;
+    bool tactil, probando, picaTactil, agarraTactil, autoActivo = true;
     int dedoMover = -1, dedoMirar = -1, dedoPicar = -1;
     Vector2 origen, joystick;
     AudioSource sonido;
@@ -77,7 +77,7 @@ public partial class CanteraBrava : MonoBehaviour
         probando = a >= 0 && a + 1 < args.Length;
         tactil = Application.isMobilePlatform;
         if (tactil) Screen.sleepTimeout = SleepTimeout.NeverSleep;
-        if (!probando) Cargar();
+        if (!probando) { Cargar(); autoActivo = PlayerPrefs.GetInt("auto", 1) == 1; }
 
         cam = Camera.main;
         if (cam == null) { cam = new GameObject("Camara").AddComponent<Camera>(); cam.tag = "MainCamera"; }
@@ -292,11 +292,13 @@ public partial class CanteraBrava : MonoBehaviour
         ColocarCamara(mov.sqrMagnitude > 0.1f ? Mathf.Sin(Time.time * 10) * 0.035f : 0);
 
         Apuntar();
-        bool quiere = tactil ? picaTactil || (equipada == 3 && dedoPicar >= 0)
-                             : equipada == 3 ? Input.GetMouseButton(0) || Input.GetKey(KeyCode.Space)
-                                             : Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space);
+        // Un golpe por cada vez que se aprieta: nada pega solo
+        bool quiere = tactil ? picaTactil : Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space);
         if (quiere && Time.time >= proximo) Golpear();
         picaTactil = false;
+        if (tactil ? agarraTactil : Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(1)) Agarrar();
+        agarraTactil = false;
+        if (N("auto") > 0 && Input.GetKeyDown(KeyCode.R)) CambiarAuto();
 
         foreach (Roca r in rocas)
         {
@@ -459,7 +461,8 @@ public partial class CanteraBrava : MonoBehaviour
             Vector3 pecho = pos + Vector3.up * 0.8f;
             Vector3 plano = p - pos; plano.y = 0;
             bool cabe = b.moneda || enBolsa < Capacidad;
-            if (b.edad > 0.35f && cabe && plano.magnitude < Iman)
+            bool solo = N("auto") > 0 && autoActivo && plano.magnitude < Iman;
+            if (b.edad > 0.35f && cabe && (b.vuela || solo))
             {
                 p = Vector3.MoveTowards(p, pecho, (6 + b.edad * 8) * Time.deltaTime);
                 if (Vector3.Distance(p, pecho) < 0.35f)
@@ -491,6 +494,33 @@ public partial class CanteraBrava : MonoBehaviour
             Transform t = Modelos.Piedra(null, pos + Vector3.up * 0.9f + Random.insideUnitSphere * 0.3f, Vector3.one * 0.24f, VColor[Random.Range(0, Mineral + 1)], enBolsa, 0.3f);
             botines.Add(new Botin { t = t, valor = v, alHoyo = true });
         }
+    }
+
+    bool AlAlcance(Botin b)
+    {
+        Vector3 d = b.t.position - pos; d.y = 0;
+        return !b.alHoyo && !b.vuela && d.magnitude < Iman && (b.moneda || enBolsa < Capacidad);
+    }
+
+    // Recoge todo lo que esta cerca, hasta llenar la bolsa
+    void Agarrar()
+    {
+        int libres = Capacidad - enBolsa;
+        foreach (Botin b in botines) if (b.vuela && !b.moneda) libres--;
+        foreach (Botin b in botines)
+        {
+            if (!AlAlcance(b) || (!b.moneda && libres <= 0)) continue;
+            b.vuela = true;
+            if (!b.moneda) libres--;
+        }
+        if (enBolsa >= Capacidad) Avisar("¡Bolsa llena! Échala al hoyo");
+    }
+
+    void CambiarAuto()
+    {
+        autoActivo = !autoActivo;
+        sonido.PlayOneShot(sCoge);
+        if (!probando) PlayerPrefs.SetInt("auto", autoActivo ? 1 : 0);
     }
 
     void Robots()
