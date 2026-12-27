@@ -177,9 +177,13 @@ public partial class Juego
         {
             proximaCompra = tiempoJugado + 1.5f;
             Up barata = null;
+            // Ahorra para la siguiente ampliacion, como haria una persona
+            var sala = Mejora("sala");
+            double meta = sala.nivel < sala.max ? sala.Coste : double.MaxValue;
+            if (dinero >= meta) Comprar(sala);
             foreach (var u in mejoras)
             {
-                if (u.nivel >= u.max || !Abierta(u)) continue;
+                if (u.nivel >= u.max || !Abierta(u) || u == sala || u.Coste > meta * 0.3) continue;
                 // Las compras nuevas pesan menos para que el bot ahorre por ellas
                 if (barata == null || u.Coste * (u.cat == "comprar" ? 0.35 : 1) < barata.Coste * (barata.cat == "comprar" ? 0.35 : 1)) barata = u;
             }

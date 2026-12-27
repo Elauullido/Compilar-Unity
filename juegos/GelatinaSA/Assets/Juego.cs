@@ -7,7 +7,7 @@ using UnityEngine;
 // El anfitrion (o el jugador solo) simula el mundo; los invitados mandan acciones (Multi.cs).
 public partial class Juego : MonoBehaviour
 {
-    const double Deuda = 6000000;
+    const double Deuda = 5000000;
 
     class Bicho { public int id, tipo; public Transform t, cuerpo; public bool oro; public double hp, max; public Vector3 meta; public float salto, dolor; }
     class Cosa { public int id, tipo; public Transform t; public bool cubo, oro, reservada, volando; public double valor; public Vector3 destino; }
@@ -31,7 +31,7 @@ public partial class Juego : MonoBehaviour
 
     static readonly string[] NombreBicho = { "Lima", "Chicle", "Glaciar", "Uva", "Lava", "Galaxia" };
     static readonly double[] VidaBicho = { 2, 14, 75, 380, 1800, 8000 };
-    static readonly double[] ValorBicho = { 4, 17, 75, 320, 1350, 5600 };
+    static readonly double[] ValorBicho = { 10, 40, 165, 680, 2700, 10500 };
     // Franja de la nave (z minimo, z maximo) donde vive cada tipo
     static readonly Vector2[] ZonaZ = { new Vector2(11, 18), new Vector2(19, 27), new Vector2(28, 35), new Vector2(36, 43), new Vector2(44, 51), new Vector2(52, 59) };
     static readonly float[] Anchos = { 18, 24, 30, 36, 42, 48 };
@@ -82,7 +82,7 @@ public partial class Juego : MonoBehaviour
     float Intervalo => 0.5f * Mathf.Pow(0.93f, N("golpe"));
     float Alcance => 2.6f + 0.15f * N("tamano");
     float Velocidad => 5.2f + 0.5f * N("correr");
-    int Capacidad => 8 + 4 * N("mochila");
+    int Capacidad => 10 + 4 * N("mochila");
     float Brazos => 2.6f + 0.45f * N("brazos");
     float CadaAgarre => 0.42f * Mathf.Pow(0.85f, N("manos"));
     int Multi => 1 + N("multi");
@@ -95,8 +95,8 @@ public partial class Juego : MonoBehaviour
     float TiempoTrit => 0.5f * Mathf.Pow(0.82f, N("trit"));
     double MultValor => (1 + 0.15 * N("valor")) * (1 + prestigio) / (1 + 0.5 * (Jugadores - 1));
     float ProbDoble => 0.06f * N("doble");
-    int MaxBichos => 7 + N("poblacion");
-    float Reaparicion => 1.3f * Mathf.Pow(0.88f, N("cria"));
+    int MaxBichos => 9 + N("poblacion");
+    float Reaparicion => 1.0f * Mathf.Pow(0.88f, N("cria"));
     float ProbOro => 0.015f + 0.008f * N("oro");
 
     bool Activa(Trit t) => nivelSala >= t.sala && (t.mejora == null || Tiene(t.mejora));

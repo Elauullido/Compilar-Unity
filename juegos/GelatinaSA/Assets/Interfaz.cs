@@ -25,16 +25,16 @@ public partial class Juego
     void CargarMejoras()
     {
         if (mejoras.Count > 0) return;
-        Objeto("asp", "Aspiradora", "Herramienta: chupa de lejos", 0, 500);
-        Objeto("sala", "Ampliar la nave", "Más espacio y gelatinas nuevas", 0, 400, 3500, 22000, 100000, 400000);
+        Objeto("asp", "Aspiradora", "Herramienta: chupa de lejos", 0, 400);
+        Objeto("sala", "Ampliar la nave", "Más espacio y gelatinas nuevas", 0, 300, 2500, 15000, 70000, 250000);
         Objeto("cinta", "Cinta", "Lleva los cubos al agujero sola", 0, 2000);
         Objeto("trit2", "Trituradora 2", "Otra máquina, más al fondo", 1, 3000);
         Objeto("hueco2", "Agujero 2", "Vende también al fondo", 1, 4000);
         Objeto("robot", "Robot recolector", "Recoge y tritura solo", 1, 6000);
-        Objeto("cazador", "Robot cazador", "Aplasta gelatinas solo", 2, 25000);
+        Objeto("cazador", "Robot cazador", "Aplasta gelatinas solo", 2, 20000);
         Objeto("rayo", "Rayo Tesla", "Herramienta: electrocuta", 2, 30000);
         Objeto("trit3", "Trituradora 3", "Máquina para la zona lejana", 3, 80000);
-        Objeto("pulidora", "Pulidora", "Máquina: cubos más caros", 3, 120000);
+        Objeto("pulidora", "Pulidora", "Máquina: cubos más caros", 3, 90000);
 
         A("mazo", "fuerza", "Fuerza", "Más daño por golpe", 30, 12, 1.5);
         A("mazo", "golpe", "Muñeca rápida", "Puedes golpear más seguido", 10, 30, 1.9);
@@ -468,7 +468,10 @@ public partial class Juego
     void Mundo(Vector3 p, string s, Color c)
     {
         var v = cam.WorldToScreenPoint(p);
-        if (v.z <= 0.3f) return;
+        if (v.z <= 0.3f || v.z > 30) return;
+        // No tapar el dinero, la mochila ni los botones
+        float x = v.x / Escala, y = 720 - v.y / Escala;
+        if (x < 340 && y < 250 || x > W - 340 && y < 100 || y < 90) return;
         Sombra(new Rect(v.x / Escala - 250, 720 - v.y / Escala - 18, 500, 36), s, sCentro, c);
     }
 
@@ -527,7 +530,7 @@ public partial class Juego
         int tipos = 0; for (int i = 0; i < 12; i++) if (yo.cuenta[i] > 0) tipos++;
         bool llena = total >= Capacidad;
         Caja2D(new Rect(12, 88, 290, 58 + 68 * ((tipos + 3) / 4)), Tarjeta);
-        Sombra(new Rect(28, 98, 260, 26), "Mochila  " + total + "/" + Capacidad + (llena ? "  ¡LLENA!" : ""), sPrecio == null ? sTexto : sTexto, llena ? new Color(1f, 0.5f, 0.3f) : Color.white);
+        Sombra(new Rect(28, 98, 260, 26), (llena ? "¡LLENA!  " : "Mochila  ") + total + "/" + Capacidad, sTexto, llena ? new Color(1f, 0.5f, 0.3f) : Color.white);
         Barra(new Rect(28, 128, 258, 12), total / (float)Capacidad, llena ? new Color(1f, 0.45f, 0.25f) : new Color(0.3f, 0.75f, 1f));
         int n = 0;
         for (int i = 0; i < 12; i++)
@@ -574,7 +577,7 @@ public partial class Juego
             }
             Sombra(r, objTexto, sCentro, objTipo > 0 ? Color.white : new Color(1f, 0.55f, 0.35f));
         }
-        Sombra(new Rect(0, 588, W, 30), Pista(), sPrecio, new Color(1, 1, 1, 0.9f));
+        Sombra(new Rect(0, tactil ? 82 : 588, W, 30), Pista(), sPrecio, new Color(1, 1, 1, 0.9f));
         if (Time.time < avisoHasta) Sombra(new Rect(0, 130, W, 50), aviso, sCentro, Dorado);
 
         if (!tactil) return;
