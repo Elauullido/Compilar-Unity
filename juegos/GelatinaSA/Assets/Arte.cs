@@ -517,7 +517,7 @@ public partial class Juego
         Caja(guante, new Vector3(-0.045f, 0.02f, 0.03f), new Vector3(0.035f, 0.035f, 0.08f), g, 0.016f, 6);
         // Antebrazo que sale de la pantalla
         var brazo = Grupo("Brazo", new Vector3(0, -0.02f, -0.04f), g);
-        brazo.localRotation = Rot(-32, 18, 0);
+        brazo.localRotation = Rot(-74, 22, 0);
         Cilindro(guante, new Vector3(0, 0, -0.05f), 0.047f, 0.07f, brazo).localRotation = Rot(90, 0, 0);
         Cilindro(Mat(Hex(0x2e4a8a), Tex.Tela), new Vector3(0, 0, -0.27f), 0.04f, 0.4f, brazo).localRotation = Rot(90, 0, 0);
         return g;
