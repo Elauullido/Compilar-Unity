@@ -184,8 +184,8 @@ public class CanteraBrava : MonoBehaviour
             Vector3 q = Cuadros[i];
             Modelos.Caja(m, q + Vector3.up * 0.03f, new Vector3(2.5f, 0.06f, 2.5f), Color.white);
             Modelos.Caja(m, q + Vector3.up * 0.05f, new Vector3(2.2f, 0.07f, 2.2f), CColor[i], default(Vector3), 0.35f);
-            Modelos.Caja(m, q + new Vector3(0, 2.25f, -1.15f), new Vector3(i == 2 ? 2.9f : 2.2f, 0.55f, 0.08f), CColor[i]);
-            Letrero(CNombre[i], q + new Vector3(0, 2.25f, -1.08f), 0.38f, Color.white);
+            Modelos.Caja(m, q + new Vector3(0, 2.25f, -1.15f), new Vector3(i == 2 ? 3.15f : 2.2f, 0.55f, 0.08f), CColor[i]);
+            Letrero(CNombre[i], q + new Vector3(0, 2.25f, -1.08f), i == 2 ? 0.34f : 0.38f, Color.white);
         }
 
         // Puesto de venta
@@ -548,6 +548,67 @@ public class CanteraBrava : MonoBehaviour
         GUI.Label(r, s, e);
     }
 
+    Texture2D texBolsa, texBorde, texAmarre;
+
+    // Silueta de la bolsa: cuerpo redondo abajo, cuello angosto y boca arriba. y va de 0 (base) a 1.
+    static bool DentroBolsa(float x, float y)
+    {
+        float dx = Mathf.Abs(x - 0.5f);
+        if (y < 0.04f || y > 0.97f) return false;
+        if (y <= 0.72f)
+        {
+            float cuerpo = Mathf.Pow(dx / 0.46f, 2.4f) + Mathf.Pow(Mathf.Abs(y - 0.36f) / 0.33f, 2.4f);
+            return cuerpo <= 1 || (y > 0.5f && dx < Mathf.Lerp(0.36f, 0.13f, (y - 0.5f) / 0.22f));
+        }
+        return dx < 0.13f + (y - 0.72f) * 0.75f + (y > 0.9f ? Mathf.Sin(x * 40) * 0.015f : 0);
+    }
+
+    Texture2D Dibujar(System.Func<float, float, bool> forma)
+    {
+        const int an = 128, al = 150;
+        Texture2D t = new Texture2D(an, al, TextureFormat.RGBA32, false);
+        t.wrapMode = TextureWrapMode.Clamp;
+        for (int y = 0; y < al; y++)
+            for (int x = 0; x < an; x++)
+            {
+                int dentro = 0;
+                for (int k = 0; k < 4; k++)
+                    if (forma((x + 0.25f + 0.5f * (k % 2)) / an, (y + 0.25f + 0.5f * (k / 2)) / al)) dentro++;
+                t.SetPixel(x, y, new Color(1, 1, 1, dentro / 4f));
+            }
+        t.Apply();
+        return t;
+    }
+
+    // Bolsita abajo a la izquierda que se llena de abajo hacia arriba.
+    void Bolsa()
+    {
+        if (texBolsa == null)
+        {
+            texBolsa = Dibujar(DentroBolsa);
+            texBorde = Dibujar((x, y) => DentroBolsa(x, y) && !(DentroBolsa(x - 0.04f, y) && DentroBolsa(x + 0.04f, y)
+                && DentroBolsa(x, y - 0.035f) && DentroBolsa(x, y + 0.035f)));
+            texAmarre = Dibujar((x, y) => Mathf.Abs(y - 0.735f) < 0.03f && Mathf.Abs(x - 0.5f) < 0.18f);
+        }
+        Rect r = new Rect(20, 558, 128, 150);
+        float lleno = Mathf.Clamp01((float)enMochila / Capacidad);
+        bool llena = enMochila >= Capacidad;
+
+        GUI.color = new Color(0.25f, 0.18f, 0.1f, 0.45f);
+        GUI.DrawTexture(r, texBolsa);
+        // El contenido ocupa desde la base (4%) hasta la boca (97%)
+        float corte = enMochila == 0 ? 0 : 0.04f + 0.93f * lleno;
+        GUI.color = llena ? new Color(0.95f, 0.35f, 0.2f, 0.95f) : new Color(0.93f, 0.66f, 0.2f, 0.95f);
+        GUI.DrawTextureWithTexCoords(new Rect(r.x, r.yMax - r.height * corte, r.width, r.height * corte), texBolsa, new Rect(0, 0, 1, corte));
+        GUI.color = new Color(0.2f, 0.11f, 0.04f, 0.9f);
+        GUI.DrawTexture(r, texBorde);
+        GUI.color = new Color(0.85f, 0.2f, 0.15f, 1);
+        GUI.DrawTexture(r, texAmarre);
+        GUI.color = Color.white;
+
+        Texto(new Rect(r.x, r.y - 34, r.width, 30), enMochila + "/" + Capacidad, 26, llena ? new Color(1f, 0.45f, 0.35f) : Color.white);
+    }
+
     bool Boton(Rect r, string s, Color c, bool activo = true)
     {
         Fondo(r, activo ? c : new Color(0.32f, 0.32f, 0.36f));
@@ -567,11 +628,9 @@ public class CanteraBrava : MonoBehaviour
             if (p.z > 0) Texto(new Rect(p.x / Esc - 120, (Screen.height - p.y) / Esc - 20, 240, 40), f.s, 26, f.c);
         }
 
-        Fondo(new Rect(12, 12, 300, 92), oscuro);
-        Texto(new Rect(24, 16, 280, 42), "$ " + System.Math.Floor(plata), 34, Modelos.Oro, TextAnchor.MiddleLeft);
-        Texto(new Rect(24, 62, 150, 30), "Mochila " + enMochila + "/" + Capacidad, 18, enMochila >= Capacidad ? new Color(1f, 0.4f, 0.3f) : Color.white, TextAnchor.MiddleLeft);
-        Fondo(new Rect(180, 70, 120, 14), new Color(1, 1, 1, 0.2f));
-        Fondo(new Rect(180, 70, 120f * enMochila / Capacidad, 14), Modelos.Oro);
+        Fondo(new Rect(12, 12, 220, 58), oscuro);
+        Texto(new Rect(24, 16, 200, 48), "$ " + System.Math.Floor(plata), 34, Modelos.Oro, TextAnchor.MiddleLeft);
+        Bolsa();
 
         if (mision < MTexto.Length)
         {
@@ -738,6 +797,11 @@ public class CanteraBrava : MonoBehaviour
         for (int i = 0; i < 12 && r.viva; i++) { Golpear(); yield return new WaitForSeconds(0.6f); }
         Debug.Log("PRUEBA mochila: " + enMochila + " rotas: " + rotas);
         yield return Foto(carpeta, "3-picando");
+        enMochila = 7;
+        yield return Foto(carpeta, "3b-bolsa-media");
+        enMochila = Capacidad;
+        yield return Foto(carpeta, "3c-bolsa-llena");
+        enMochila = 3;
         Mirar(PVenta, 90, 10);
         yield return new WaitForSeconds(0.5f);
         Debug.Log("PRUEBA plata tras vender: " + plata);
