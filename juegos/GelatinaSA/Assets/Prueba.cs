@@ -189,7 +189,14 @@ public partial class Juego
             }
             if (barata != null) Comprar(barata);
         }
-        if (!pruebaRed && dinero > 1 && (ahorrar && dinero > Deuda / 20 || dinero >= Deuda - pagado)) return IrADepositar(20, PosChancho);
+        if (!pruebaRed && dinero > 1 && (ahorrar && dinero > Deuda / 20 || dinero >= Deuda - pagado)) {
+            // Entra por el pasillo libre entre la tienda y el agujero
+            var sitio = new Vector3(2.6f, 0, 2.2f);
+            if (Plano(yo.pos, PosChancho) > 3.6f) return Ir(yo.pos.z > 4.5f && Mathf.Abs(yo.pos.x - 1) > 1.2f ? new Vector3(1, 0, 4.3f) : sitio, PosChancho);
+            Quieto(PosChancho + Vector3.up * 1.3f);
+            PedirDepositar(20);
+            return Vector2.zero;
+        }
 
         int gel = Llevo(false), cubos = Llevo(true);
         if (cubos > 0 && (gel == 0 || cubos + gel >= Capacidad))

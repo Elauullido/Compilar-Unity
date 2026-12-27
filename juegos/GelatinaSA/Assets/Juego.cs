@@ -7,7 +7,7 @@ using UnityEngine;
 // El anfitrion (o el jugador solo) simula el mundo; los invitados mandan acciones (Multi.cs).
 public partial class Juego : MonoBehaviour
 {
-    const double Deuda = 5000000;
+    const double Deuda = 3000000;
 
     class Bicho { public int id, tipo; public Transform t, cuerpo; public bool oro; public double hp, max; public Vector3 meta; public float salto, dolor; }
     class Cosa { public int id, tipo; public Transform t; public bool cubo, oro, reservada, volando; public double valor; public Vector3 destino; }
