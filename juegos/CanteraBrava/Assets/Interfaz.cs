@@ -137,23 +137,23 @@ public partial class CanteraBrava
         GUI.Label(r, s, e);
     }
 
-    bool Boton(Rect r, string s, Color c, bool activo = true, int tam = 20)
-    {
-        Fondo(r, activo ? c : new Color(0.32f, 0.32f, 0.36f));
-        Texto(r, s, tam, Color.white);
-        return GUI.Button(r, GUIContent.none, GUIStyle.none) && activo;
-    }
-
     static readonly Color Verde = new Color(0.18f, 0.62f, 0.28f), Oscuro = new Color(0.06f, 0.07f, 0.1f, 0.75f),
-                          Naranja = new Color(0.95f, 0.5f, 0.1f), Rojo = new Color(1f, 0.45f, 0.35f);
+                          Rojo = new Color(1f, 0.45f, 0.35f);
 
     void OnGUI()
     {
         if (cam == null) return;
         GUI.matrix = Matrix4x4.Scale(new Vector3(Esc, Esc, 1));
         float w = Screen.width / Esc, h = Screen.height / Esc;
+        PrepararBar();
 
-        if (estado == Estado.Arbol) { PantallaArbol(w, h); if (gano) Victoria(w, h); return; }
+        if (estado == Estado.Arbol)
+        {
+            // Con el cartel de victoria abierto, el menu de atras no recibe toques
+            if (gano) Victoria(w, h); else PantallaArbol(w, h);
+            return;
+        }
+        if (estado == Estado.Inicio) { PantallaInicio(w, h); return; }
 
         foreach (Flotante f in flotantes)
         {
@@ -161,21 +161,10 @@ public partial class CanteraBrava
             if (p.z > 0) Texto(new Rect(p.x / Esc - 120, (Screen.height - p.y) / Esc - 20, 240, 40), f.s, 26, f.c);
         }
 
-        if (estado == Estado.Inicio)
-        {
-            Fondo(new Rect(w / 2 - 320, h / 2 - 190, 640, 380), new Color(0.07f, 0.08f, 0.12f, 0.94f));
-            Texto(new Rect(w / 2 - 300, h / 2 - 175, 600, 60), "CANTERA BRAVA", 44, Modelos.Oro);
-            Texto(new Rect(w / 2 - 290, h / 2 - 105, 580, 130),
-                "Le debes $" + System.Math.Ceiling(deuda) + " a Don Codicia.\nPica, rompe alcancías y alimenta el hoyo antes de que se acabe el tiempo.", 23, Color.white);
-            Texto(new Rect(w / 2 - 290, h / 2 + 30, 580, 50), "Las piedras de la bolsa se cobran solo si las echas al hoyo.", 18, new Color(0.8f, 0.7f, 1f));
-            if (Boton(new Rect(w / 2 - 150, h / 2 + 95, 300, 70), "JUGAR RONDA " + ronda, Verde, true, 26)) Empezar();
-            return;
-        }
-
         // Plata, tiempo y hoyo
-        Fondo(new Rect(12, 12, 220, 58), Oscuro);
+        Tablon(new Rect(12, 12, 220, 58), new Color(0.45f, 0.26f, 0.13f));
         Texto(new Rect(24, 16, 200, 48), "$ " + System.Math.Floor(plata), 34, Modelos.Oro, TextAnchor.MiddleLeft);
-        Fondo(new Rect(w / 2 - 110, 10, 220, 74), Oscuro);
+        Tablon(new Rect(w / 2 - 110, 10, 220, 74), new Color(0.45f, 0.26f, 0.13f));
         Texto(new Rect(w / 2 - 110, 8, 220, 54), Mathf.CeilToInt(tiempo).ToString(), 46, tiempo <= 5 ? Rojo : Color.white);
         Fondo(new Rect(w / 2 - 96, 66, 192, 10), new Color(1, 1, 1, 0.2f));
         Fondo(new Rect(w / 2 - 96, 66, 192 * tiempo / Duracion, 10), tiempo <= 5 ? Rojo : Verde);
@@ -183,7 +172,7 @@ public partial class CanteraBrava
         int nh = NivelHoyo;
         double desde = nh == 0 ? 0 : HoyoMeta[nh - 1];
         float avance = nh >= HoyoMeta.Length ? 1 : (float)((comido - desde) / (HoyoMeta[nh] - desde));
-        Fondo(new Rect(w - 242, 12, 230, 58), Oscuro);
+        Tablon(new Rect(w - 242, 12, 230, 58), new Color(0.38f, 0.2f, 0.3f));
         Texto(new Rect(w - 242, 14, 230, 30), "HOYO nivel " + nh, 20, new Color(0.82f, 0.65f, 1f));
         Fondo(new Rect(w - 228, 50, 202, 10), new Color(1, 1, 1, 0.2f));
         Fondo(new Rect(w - 228, 50, 202 * avance, 10), new Color(0.65f, 0.3f, 0.95f));
@@ -206,7 +195,7 @@ public partial class CanteraBrava
         for (int i = 0; cuantas > 1 && i < 5; i++)
         {
             if (!Tengo(i)) continue;
-            if (Boton(new Rect(x + 3, h - 66, 144, 54), HNombre[i], i == equipada ? Naranja : new Color(0.1f, 0.11f, 0.15f, 0.8f), true, 17)) Equipar(i);
+            if (BotonBar(new Rect(x + 3, h - 66, 144, 54), HNombre[i], i == equipada ? new Color(0.85f, 0.45f, 0.1f) : new Color(0.38f, 0.22f, 0.12f), 17)) Equipar(i);
             x += 150;
         }
         if (tactil)
@@ -215,67 +204,6 @@ public partial class CanteraBrava
             Texto(new Rect(w - 190, h - 190, 150, 110), "PICAR", 30, Color.white);
         }
         if (Time.time < avisoHasta) Texto(new Rect(w / 2 - 350, 100, 700, 40), aviso, 24, Color.white);
-    }
-
-    // ---------- Arbol de mejoras ----------
-    void PantallaArbol(float w, float h)
-    {
-        Fondo(new Rect(0, 0, w, h), new Color(0.07f, 0.08f, 0.13f, 0.97f));
-
-        Texto(new Rect(20, 8, 300, 40), "$ " + System.Math.Floor(plata), 34, Modelos.Oro, TextAnchor.MiddleLeft);
-        Texto(new Rect(20, 50, 320, 50), "Ronda " + (ronda - 1) + ": +$" + System.Math.Floor(ganadoRonda) + "\n" + rotasRonda + " rotas · " + alcanciasRonda + " alcancías", 17, Color.white, TextAnchor.MiddleLeft);
-
-        string[] pestanas = { "JUEGO", "HERRAMIENTAS" };
-        for (int i = 0; i < 2; i++)
-            if (Boton(new Rect(w / 2 - 225 + i * 230, 14, 220, 52), pestanas[i], tab == i ? Naranja : new Color(0.18f, 0.2f, 0.28f), true, 23)) { tab = i; elegido = null; }
-
-        // Recordatorio de la deuda
-        Fondo(new Rect(w - 290, 8, 278, 96), new Color(0.35f, 0.07f, 0.07f, 0.95f));
-        Texto(new Rect(w - 290, 10, 278, 30), "DEUDA: $" + System.Math.Ceiling(deuda), 22, Color.white);
-        double pago = System.Math.Min(System.Math.Floor(plata), deuda);
-        if (deuda > 0 && Boton(new Rect(w - 270, 48, 238, 46), "Abonar $" + pago, new Color(0.75f, 0.18f, 0.15f), pago > 0, 19)) Abonar();
-        if (deuda <= 0) Texto(new Rect(w - 290, 48, 278, 46), "¡PAGADA!", 24, Modelos.Oro);
-
-        const float ancho = 176, alto = 62, paso = 82;
-        System.Func<Nodo, Rect> caja = n => new Rect(w / 2 - 418 + n.col * 220, 120 + n.fila * paso, ancho, alto);
-        Color linea = new Color(0.5f, 0.55f, 0.7f, 0.8f);
-        foreach (Nodo n in Arbol)
-        {
-            if (n.tab != tab || n.padre == null || N(n.padre) == 0) continue;
-            Rect a = caja(Buscar(n.padre)), b = caja(n);
-            float medio = b.y - 11;
-            Fondo(new Rect(a.center.x - 2, a.yMax, 4, medio - a.yMax), linea);
-            Fondo(new Rect(Mathf.Min(a.center.x, b.center.x) - 2, medio - 2, Mathf.Abs(a.center.x - b.center.x) + 4, 4), linea);
-            Fondo(new Rect(b.center.x - 2, medio, 4, b.y - medio), linea);
-        }
-        foreach (Nodo n in Arbol)
-        {
-            // Un nodo aparece cuando compraste el anterior
-            if (n.tab != tab || (n.padre != null && N(n.padre) == 0)) continue;
-            Rect r = caja(n);
-            int nivel = N(n.id);
-            bool max = nivel >= n.max, puede = !max && Falta(n) == null && plata >= Costo(n);
-            Color c = max ? new Color(0.72f, 0.54f, 0.08f) : puede ? Verde : new Color(0.24f, 0.26f, 0.33f);
-            if (elegido == n) Fondo(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), Color.white);
-            string abajo = max ? (n.max == 1 ? "COMPRADO" : "MÁXIMO") : (n.max > 1 ? nivel + "/" + n.max + "  ·  " : "") + "$" + Costo(n);
-            if (Boton(r, n.nombre + "\n" + abajo, c, true, 17)) Comprar(n);
-            if (r.Contains(Event.current.mousePosition)) elegido = n;
-        }
-
-        Fondo(new Rect(20, h - 92, w - 340, 74), Oscuro);
-        string info = "Toca una mejora para comprarla.";
-        if (elegido != null) info = elegido.nombre + ": " + elegido.info + (Falta(elegido) != null ? "\nNecesitas antes: " + Falta(elegido) : "");
-        else if (deuda > 0) info = "Don Codicia: \"Me debes $" + System.Math.Ceiling(deuda) + ". No te olvides.\"\n" + info;
-        Texto(new Rect(34, h - 92, w - 370, 74), info, 19, Color.white, TextAnchor.MiddleLeft);
-        if (Boton(new Rect(w - 300, h - 92, 280, 74), "RONDA " + ronda + "  ▶", Verde, true, 28)) SiguienteRonda();
-    }
-
-    void Victoria(float w, float h)
-    {
-        Fondo(new Rect(w / 2 - 300, h / 2 - 130, 600, 260), new Color(0.1f, 0.08f, 0.02f, 0.97f));
-        Texto(new Rect(w / 2 - 290, h / 2 - 115, 580, 60), "¡DEUDA PAGADA!", 40, Modelos.Oro);
-        Texto(new Rect(w / 2 - 290, h / 2 - 40, 580, 50), "Don Codicia ya no te molesta. La cantera es tuya.", 22, Color.white);
-        if (Boton(new Rect(w / 2 - 120, h / 2 + 40, 240, 60), "Seguir jugando", Verde)) gano = false;
     }
 
     // ---------- Bolsa ----------
@@ -409,6 +337,8 @@ public partial class CanteraBrava
         Abonar();
         Debug.Log("PRUEBA deuda: " + deuda);
         yield return Foto(carpeta, "12-deuda-pagada");
+        gano = false;
+        yield return Foto(carpeta, "13-arbol-pagado");
         Application.Quit();
     }
 }
