@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        plataforma: [WebGL, StandaloneWindows64]
+        plataforma: [WebGL, StandaloneWindows64, Android]
     steps:
       - uses: actions/checkout@v4
 
@@ -36,6 +36,7 @@ jobs:
           unzip -q "$ZIP" -d "$RUNNER_TEMP/src"
           ASSETS=$(find "$RUNNER_TEMP/src" -type d -name Assets ! -path '*/__MACOSX/*' ! -path '*/Library/*' | head -n 1)
           [ -n "$ASSETS" ] || { echo "::error::No es un proyecto de Unity (falta la carpeta Assets)"; exit 1; }
+          NOMBRE=$(basename "$(dirname "$ASSETS")")
           mv "$(dirname "$ASSETS")" project
           rm -rf project/Library project/Temp
           # Si el .zip no trae la versión de Unity, se usa una por defecto
@@ -43,7 +44,9 @@ jobs:
             mkdir -p project/ProjectSettings
             echo "m_EditorVersion: 6000.3.8f1" > project/ProjectSettings/ProjectVersion.txt
           fi
-          # Proyectos con su propio script de compilación para Windows
+          # Cambios guardados en el repositorio para este proyecto
+          if [ -d "ajustes/$NOMBRE" ]; then cp -r "ajustes/$NOMBRE/." project/; fi
+          # Proyectos con su propio script de compilación
           if grep -qs "class BuildScript" project/Assets/Editor/BuildScript.cs; then
             echo "METODO=BuildScript.Build" >> "$GITHUB_ENV"
           fi
@@ -65,8 +68,8 @@ jobs:
           CS
 
       - uses: game-ci/unity-builder@v6
-        # El script propio solo genera Windows, así que se omite WebGL
-        if: ${{ env.METODO == '' || matrix.plataforma == 'StandaloneWindows64' }}
+        # Los proyectos con script propio no generan WebGL
+        if: ${{ env.METODO == '' || matrix.plataforma != 'WebGL' }}
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
@@ -78,11 +81,11 @@ jobs:
           allowDirtyBuild: true
           buildMethod: ${{ env.METODO }}
 
-      - name: Recoger el .exe del script propio
-        if: ${{ env.METODO != '' && matrix.plataforma == 'StandaloneWindows64' }}
+      - name: Recoger el resultado del script propio
+        if: ${{ env.METODO != '' && matrix.plataforma != 'WebGL' }}
         run: |
-          sudo mkdir -p build/StandaloneWindows64
-          sudo cp -r project/Build/. build/StandaloneWindows64/
+          sudo mkdir -p build/${{ matrix.plataforma }}
+          sudo cp -r project/Build/. build/${{ matrix.plataforma }}/
 
       - uses: actions/upload-artifact@v4
         with:
@@ -121,6 +124,14 @@ jobs:
             gh release upload "$T" juego-windows.zip --clobber
             URL=$(gh release view "$T" --json assets -q '.assets[] | select(.name=="juego-windows.zip") | .url')
             BOTONES="$BOTONES<a href=\"$URL\">Descargar para Windows (.exe)</a>"
+          fi
+          APK=$(find salida/Android -name '*.apk' 2>/dev/null | head -n 1)
+          if [ -n "$APK" ]; then
+            cp "$APK" juego.apk
+            T=${TAG:-$(gh release view --json tagName -q .tagName)}
+            gh release upload "$T" juego.apk --clobber
+            URL=$(gh release view "$T" --json assets -q '.assets[] | select(.name=="juego.apk") | .url')
+            BOTONES="$BOTONES<a href=\"$URL\">Descargar para Android (.apk)</a>"
           fi
           [ -n "$BOTONES" ] || { echo "::error::No se compiló ninguna versión"; exit 1; }
           cat > sitio/index.html <<HTML
