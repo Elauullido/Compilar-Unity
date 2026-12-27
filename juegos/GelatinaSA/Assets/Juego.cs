@@ -10,7 +10,7 @@ public partial class Juego : MonoBehaviour
 
     class Bicho { public Transform t, cuerpo; public int tipo; public bool oro; public double hp, max; public Vector3 meta; public float salto, dolor; }
     class Cosa { public Transform t; public int tipo; public bool cubo, oro; public double valor; public bool reservada, volando; }
-    class Volando { public Cosa c; public Transform destino; public Vector3 desde, hasta; public float t; public Action fin; }
+    class Volando { public Cosa c; public Transform destino; public Vector3 desde, hasta; public float t; public Action fin; public bool deMano; }
     class Robot { public Transform t; public Cosa meta; public readonly List<Cosa> carga = new List<Cosa>(); }
     class Cartel { public Vector3 p; public string s; public float t; public Color c; }
     class Trozo { public Transform t; public Vector3 v; public float vida; }
@@ -290,9 +290,10 @@ public partial class Juego : MonoBehaviour
         }
         else
         {
-            mano.localPosition = new Vector3(0.24f, -0.21f, 0.55f) + bamboleo;
+            mano.localPosition = new Vector3(0.3f, -0.26f, 0.62f) + bamboleo;
             var arma = armas[herramienta];
             arma.localRotation = Quaternion.Euler(-3, -7, 0);
+            arma.localScale = Vector3.one * 0.8f;
             if (herramienta == 1) { arma.localPosition = UnityEngine.Random.insideUnitSphere * 0.003f; Aspirar(dt); }
             else Electrocutar(dt);
         }
@@ -424,7 +425,7 @@ public partial class Juego : MonoBehaviour
         carga.Add(c);
         CancelarVuelo(c);
         // Vuela hacia el jugador y desaparece en la mochila
-        vuelos.Add(new Volando { c = c, desde = c.t.position, destino = cam.transform, fin = () => c.t.gameObject.SetActive(false) });
+        vuelos.Add(new Volando { c = c, desde = c.t.position, destino = cam.transform, fin = () => { c.t.localScale = Vector3.one; c.t.gameObject.SetActive(false); } });
         Sonar(sPop, 0.35f, 0.9f + carga.Count * 0.015f);
     }
 
@@ -442,10 +443,11 @@ public partial class Juego : MonoBehaviour
             carga.RemoveAt(i);
             CancelarVuelo(c);
             c.t.gameObject.SetActive(true);
-            c.t.position = yo + Vector3.up * 1.1f + Frente * 0.4f;
+            c.t.position = yo + Vector3.up * 0.7f + Frente * 0.9f;
             tSoltar = 0.07f;
             if (enAgujero) Lanzar(c, PosAgujero, () => Vender(c));
             else ATrituradora(c);
+            vuelos[vuelos.Count - 1].deMano = true;
             break;
         }
     }
@@ -465,6 +467,8 @@ public partial class Juego : MonoBehaviour
             var p = Vector3.Lerp(v.desde, hasta, v.t);
             p.y += Mathf.Sin(Mathf.Clamp01(v.t) * Mathf.PI) * (v.destino != null ? 0.3f : 1.4f);
             v.c.t.position = p;
+            // Cerca de la camara se ve pequeno para no tapar la vista
+            v.c.t.localScale = Vector3.one * (v.destino != null ? Mathf.Lerp(1, 0.1f, v.t) : v.deMano ? Mathf.Clamp(0.25f + v.t * 1.5f, 0.25f, 1) : 1);
             v.c.t.Rotate(400 * dt, 250 * dt, 0);
             if (v.t >= 1) { vuelos.RemoveAt(i); v.fin(); }
         }

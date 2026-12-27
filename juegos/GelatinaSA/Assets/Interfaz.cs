@@ -178,7 +178,7 @@ public partial class Juego
     bool SobreInterfaz(Vector2 pantalla)
     {
         var p = new Vector2(pantalla.x / Escala, 720 - pantalla.y / Escala);
-        return p.y < 110 && p.x > W - 330 || panel == Panel.Tienda && RPanel.Contains(p) || RCambiar.Contains(p) && (Tiene("asp") || Tiene("rayo"));
+        return p.y < 110 && p.x > W - 360 || panel == Panel.Tienda && RPanel.Contains(p) || RCambiar.Contains(p) && (Tiene("asp") || Tiene("rayo"));
     }
 
     // ---------- Interfaz ----------
@@ -195,7 +195,7 @@ public partial class Juego
         sDinero = new GUIStyle(sTexto) { fontSize = 38 };
         sCentro = new GUIStyle(sTexto) { alignment = TextAnchor.MiddleCenter };
         sGrande = new GUIStyle(sCentro) { fontSize = 40 };
-        sBoton = new GUIStyle(GUI.skin.button) { fontSize = 22, fontStyle = FontStyle.Bold };
+        sBoton = new GUIStyle(GUI.skin.button) { fontSize = 21, fontStyle = FontStyle.Bold };
     }
 
     void Fondo(Rect r, Color c)
@@ -272,8 +272,8 @@ public partial class Juego
             Fondo(new Rect(r.x + 3, r.y + 3, 294 * (float)(pagado / Deuda), 28), new Color(0.85f, 0.6f, 0.1f));
             Sombra(r, "Deuda pagada " + (int)(pagado * 100 / Deuda) + "%", sCentro, Color.white);
         }
-        if (GUI.Button(new Rect(W - 312, 14, 150, 66), tactil ? "TIENDA" : "TIENDA [T]", sBoton)) panel = panel == Panel.Tienda ? Panel.Ninguno : Panel.Tienda;
-        if (GUI.Button(new Rect(W - 150, 14, 138, 66), tactil ? "MENÚ" : "MENÚ [Esc]", sBoton)) { panel = panel == Panel.Menu ? Panel.Ninguno : Panel.Menu; borrarSeguro = false; }
+        if (GUI.Button(new Rect(W - 348, 14, 164, 66), tactil ? "TIENDA" : "TIENDA [T]", sBoton)) panel = panel == Panel.Tienda ? Panel.Ninguno : Panel.Tienda;
+        if (GUI.Button(new Rect(W - 176, 14, 164, 66), tactil ? "MENÚ" : "MENÚ [Esc]", sBoton)) { panel = panel == Panel.Menu ? Panel.Ninguno : Panel.Menu; borrarSeguro = false; }
 
         if (panel == Panel.Ninguno)
         {
@@ -334,7 +334,7 @@ public partial class Juego
         if (!visible) categoria = "comprar";
         GUI.backgroundColor = Color.white;
         if (GUI.Button(new Rect(r.xMax - 70, r.y + 10, 60, 52), "X", sBoton)) panel = Panel.Ninguno;
-        Sombra(new Rect(r.x + 220, r.y + 20, 500, 34), categoria == "comprar" ? "Herramientas, máquinas y ampliaciones" : "Mejoras", sTexto, new Color(1f, 0.8f, 0.3f));
+        Sombra(new Rect(r.x + 220, r.y + 20, 580, 34), categoria == "comprar" ? "Herramientas, máquinas y ampliaciones" : "Mejoras", sTexto, new Color(1f, 0.8f, 0.3f));
 
         var lista = mejoras.FindAll(u => u.cat == categoria && !(u.cat == "comprar" && u.nivel >= u.max));
         if (lista.Count == 0) Sombra(new Rect(r.x + 220, r.y + 120, 640, 40), "¡Ya compraste todo!", sCentro, Color.white);

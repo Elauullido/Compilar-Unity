@@ -515,7 +515,11 @@ public partial class Juego
         var guante = Mat(Hex(0xf2a33a), Tex.Tela, 0.1f);
         Caja(guante, Vector3.zero, new Vector3(0.09f, 0.085f, 0.11f), g, 0.035f, 6);
         Caja(guante, new Vector3(-0.045f, 0.02f, 0.03f), new Vector3(0.035f, 0.035f, 0.08f), g, 0.016f, 6);
-        Caja(Mat(Hex(0x2e4a8a), Tex.Tela), new Vector3(0.03f, -0.07f, -0.14f), new Vector3(0.11f, 0.11f, 0.24f), g, 0.04f, 6).localRotation = Rot(-28, -12, 0);
+        // Antebrazo que sale de la pantalla
+        var brazo = Grupo("Brazo", new Vector3(0, -0.02f, -0.04f), g);
+        brazo.localRotation = Rot(-32, 18, 0);
+        Cilindro(guante, new Vector3(0, 0, -0.05f), 0.047f, 0.07f, brazo).localRotation = Rot(90, 0, 0);
+        Cilindro(Mat(Hex(0x2e4a8a), Tex.Tela), new Vector3(0, 0, -0.27f), 0.04f, 0.4f, brazo).localRotation = Rot(90, 0, 0);
         return g;
     }
 
@@ -608,7 +612,7 @@ public partial class Juego
             for (float z = 4; z < d - 1; z += 5)
             {
                 Caja(Oscuro, new Vector3(s * (mx - 0.02f), 2.4f, z), new Vector3(0.08f, 1.3f, 1.9f), sala);
-                Caja(Brillante(Hex(0x9fd8ff), 0.85f), new Vector3(s * (mx - 0.07f), 2.4f, z), new Vector3(0.03f, 1.1f, 1.7f), sala, 0);
+                Caja(Brillante(Hex(0x8fc8f5), 0.65f), new Vector3(s * (mx - 0.07f), 2.4f, z), new Vector3(0.03f, 1.1f, 1.7f), sala, 0);
                 Caja(Oscuro, new Vector3(s * (mx - 0.1f), 2.4f, z), new Vector3(0.03f, 1.1f, 0.07f), sala, 0);
                 Caja(Oscuro, new Vector3(s * (mx - 0.1f), 2.4f, z), new Vector3(0.03f, 0.07f, 1.7f), sala, 0);
             }

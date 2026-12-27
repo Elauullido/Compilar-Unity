@@ -29,7 +29,7 @@ public partial class Juego
         enFoto = 1;
     }
 
-    bool hizoInicio, hizoFabrica, hizoAsp, hizoRayo, hizoMedio, hizoGrande, hizoTienda, hizoGolpe, hizoFin;
+    bool hizoInicio, hizoFabrica, hizoAsp, hizoRayo, hizoMedio, hizoGrande, hizoTienda, hizoGolpe, hizoFin, hizoMovil;
 
     void LateUpdate()
     {
@@ -43,6 +43,7 @@ public partial class Juego
             else if (!hizoGolpe && tiempoJugado > 10 && animGolpe > 0.4f && animGolpe < 0.8f) { hizoGolpe = true; Foto("02-golpe"); }
             else if (!hizoFabrica && colaTrit.Count > 3) { hizoFabrica = true; Foto("03-fabrica"); vista = true; camPos = new Vector3(1.5f, 4.2f, 0.8f); camMira = new Vector3(-0.5f, 0.6f, 6.8f); }
             else if (!hizoTienda && tiempoJugado > 150) { hizoTienda = true; panel = Panel.Tienda; categoria = "comprar"; Foto("04-tienda"); }
+            else if (!hizoMovil && tiempoJugado > 420) { hizoMovil = true; tactil = true; Foto("10-movil"); }
             else if (!hizoAsp && Tiene("asp") && herramienta == 1 && tiempoJugado > 30) { hizoAsp = true; Foto("05-aspiradora"); }
             else if (!hizoMedio && nivelSala >= 2 && bichos.Count > 12) { hizoMedio = true; Foto("06-ampliada"); vista = true; camPos = new Vector3(6, 4.1f, 4); camMira = new Vector3(-3, 0, 17); }
             else if (!hizoRayo && herramienta == 2 && rayos[0].enabled) { hizoRayo = true; Foto("07-rayo"); }
@@ -54,7 +55,7 @@ public partial class Juego
             if (vista) { cam.transform.position = camPos; cam.transform.LookAt(camMira); mano.gameObject.SetActive(false); }
             enFoto++;
             if (enFoto == 4) ScreenCapture.CaptureScreenshot(Path.Combine(carpeta, fotoNombre + ".png"));
-            if (enFoto == 8) { enFoto = 0; vista = false; mano.gameObject.SetActive(true); panel = ganado ? Panel.Victoria : Panel.Ninguno; }
+            if (enFoto == 8) { enFoto = 0; tactil = false; vista = false; mano.gameObject.SetActive(true); panel = ganado ? Panel.Victoria : Panel.Ninguno; }
         }
         cam.enabled = enFoto > 0 || cuadro < 3;
 
