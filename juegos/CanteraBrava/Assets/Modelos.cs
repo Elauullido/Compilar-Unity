@@ -201,31 +201,61 @@ public static class Modelos
         Herramienta(h, 1);
     }
 
-    // Puesto de la tienda: mesa con toldo. El frente mira hacia +Z.
-    public static void Mesa(Transform r)
+    // Alcancia con forma de cerdito. Mira hacia -Z.
+    public static void Alcancia(Transform r, bool dorada)
     {
-        for (int i = -3; i <= 3; i++) Caja(r, new Vector3(i * 0.86f, 1f, 0), new Vector3(0.82f, 0.12f, 1.5f), i % 2 == 0 ? Madera : new Color(0.62f, 0.41f, 0.22f));
-        Caja(r, new Vector3(0, 0.82f, 0.68f), new Vector3(5.9f, 0.24f, 0.1f), MaderaOscura);
-        for (int x = -1; x <= 1; x++)
-            for (int z = -1; z <= 1; z += 2) Caja(r, new Vector3(x * 2.75f, 0.47f, z * 0.6f), new Vector3(0.18f, 0.95f, 0.18f), MaderaOscura);
-        for (int s = -1; s <= 1; s += 2) Cilindro(r, new Vector3(s * 3.2f, 1.7f, -0.7f), 0.18f, 3.4f, MaderaOscura);
-        for (int i = 0; i < 9; i++)
+        Color c = dorada ? Oro : new Color(0.97f, 0.55f, 0.66f), osc = dorada ? new Color(0.8f, 0.55f, 0.05f) : new Color(0.83f, 0.36f, 0.5f);
+        float b = dorada ? 0.3f : 0.05f;
+        Piedra(r, new Vector3(0, 0.72f, 0), new Vector3(1.15f, 1f, 1.35f), c, 0, b);
+        Piedra(r, new Vector3(0, 0.82f, -0.62f), Vector3.one * 0.72f, c, 3, b);
+        Cilindro(r, new Vector3(0, 0.76f, -0.98f), 0.34f, 0.18f, osc, new Vector3(90, 0, 0), 1, b);
+        for (int s = -1; s <= 1; s += 2)
         {
-            Color c = i % 2 == 0 ? new Color(0.82f, 0.16f, 0.14f) : new Color(0.95f, 0.92f, 0.84f);
-            Caja(r, new Vector3(-3.04f + i * 0.76f, 3.45f, -0.15f), new Vector3(0.76f, 0.08f, 1.8f), c, new Vector3(16, 0, 0));
-            Caja(r, new Vector3(-3.04f + i * 0.76f, 3.08f, 0.73f), new Vector3(0.6f, 0.2f, 0.06f), c);
+            Caja(r, new Vector3(s * 0.08f, 0.76f, -1.075f), new Vector3(0.06f, 0.1f, 0.02f), MaderaOscura);
+            Caja(r, new Vector3(s * 0.16f, 0.98f, -0.93f), new Vector3(0.09f, 0.09f, 0.05f), MetalOscuro);
+            Cilindro(r, new Vector3(s * 0.27f, 1.19f, -0.56f), 0.24f, 0.3f, osc, new Vector3(0, 0, -s * 25), 0, b);
+            for (int z = -1; z <= 1; z += 2) Cilindro(r, new Vector3(s * 0.33f, 0.18f, z * 0.38f), 0.26f, 0.36f, osc, default(Vector3), 1, b);
         }
-        // Cosas sobre la mesa
-        for (int i = 0; i < 4; i++) Piedra(r, new Vector3(1.6f + i * 0.28f, 1.2f, -0.2f + (i % 2) * 0.3f), Vector3.one * 0.3f, i < 2 ? Oro : Diamante, i, 0.3f);
-        for (int i = 0; i < 5; i++) Cilindro(r, new Vector3(0.1f, 1.1f + i * 0.055f, 0.25f), 0.24f, 0.045f, Oro, default(Vector3), 1, 0.2f);
-        Transform h = Grupo("h", r, new Vector3(-2.2f, 1.14f, 0));
-        h.localEulerAngles = new Vector3(0, 30, 90);
+        Caja(r, new Vector3(0, 1.22f, 0.05f), new Vector3(0.1f, 0.03f, 0.42f), MetalOscuro);
+        Cilindro(r, new Vector3(0, 1.34f, 0.05f), 0.32f, 0.05f, Oro, new Vector3(0, 0, 90), 1, 0.4f);
+    }
+
+    // Hoyo que se alimenta. Devuelve el aro giratorio.
+    public static Transform Hoyo(Transform r)
+    {
+        Cilindro(r, new Vector3(0, 0.02f, 0), 2.5f, 0.04f, new Color(0.35f, 0.12f, 0.55f), default(Vector3), 1, 0.5f);
+        Cilindro(r, new Vector3(0, 0.035f, 0), 2.1f, 0.05f, new Color(0.12f, 0.02f, 0.2f));
+        Cilindro(r, new Vector3(0, 0.05f, 0), 1.6f, 0.05f, Color.black);
+        for (int i = 0; i < 14; i++)
+        {
+            float a = i * Mathf.PI * 2 / 14;
+            Piedra(r, new Vector3(Mathf.Cos(a) * 1.25f, 0.08f, Mathf.Sin(a) * 1.25f), Vector3.one * 0.34f, new Color(0.34f, 0.28f, 0.4f), i);
+        }
+        Transform giro = Grupo("giro", r, Vector3.zero);
+        for (int i = 0; i < 10; i++)
+        {
+            float a = i * Mathf.PI * 2 / 10, d = 0.45f + (i % 3) * 0.2f;
+            Caja(giro, new Vector3(Mathf.Cos(a) * d, 0.12f + (i % 4) * 0.06f, Mathf.Sin(a) * d), Vector3.one * 0.08f,
+                new Color(0.75f, 0.4f, 1f), new Vector3(30, i * 36, 45), 1);
+        }
+        return giro;
+    }
+
+    public static void Robot(Transform r, out Transform brazo)
+    {
+        Color c = new Color(0.95f, 0.62f, 0.08f);
+        for (int s = -1; s <= 1; s += 2) Caja(r, new Vector3(s * 0.3f, 0.13f, 0), new Vector3(0.18f, 0.26f, 0.72f), MetalOscuro);
+        Caja(r, new Vector3(0, 0.52f, 0), new Vector3(0.55f, 0.52f, 0.46f), c);
+        Caja(r, new Vector3(0, 0.99f, 0), new Vector3(0.44f, 0.34f, 0.38f), Metal);
+        Caja(r, new Vector3(0, 1.0f, 0.2f), new Vector3(0.3f, 0.1f, 0.03f), Diamante, default(Vector3), 1);
+        Cilindro(r, new Vector3(0, 1.28f, 0), 0.04f, 0.24f, MetalOscuro);
+        Caja(r, new Vector3(0, 1.43f, 0), Vector3.one * 0.09f, new Color(0.9f, 0.2f, 0.15f), default(Vector3), 0.8f);
+        brazo = Grupo("brazo", r, new Vector3(0.37f, 0.68f, 0));
+        Caja(brazo, new Vector3(0, -0.16f, 0), new Vector3(0.11f, 0.38f, 0.13f), Metal);
+        Transform h = Grupo("h", brazo, new Vector3(0, -0.34f, 0.06f));
+        h.localEulerAngles = new Vector3(90, 0, 0);
+        h.localScale = Vector3.one * 0.8f;
         Herramienta(h, 1);
-        Transform d = Grupo("d", r, new Vector3(-0.9f, 1.02f, -0.1f));
-        d.localEulerAngles = new Vector3(0, 70, 0);
-        Herramienta(d, 3);
-        Barril(r, new Vector3(-3.9f, 0, -0.2f));
-        Cajon(r, new Vector3(3.9f, 0, -0.2f), 0.9f);
     }
 
     public static void Barril(Transform r, Vector3 p)
