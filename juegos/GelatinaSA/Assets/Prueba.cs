@@ -5,11 +5,11 @@ using UnityEngine;
 // Prueba automatica (-prueba carpeta): un bot juega la partida completa y guarda capturas
 public partial class Juego
 {
-    bool prueba;
-    string carpeta;
-    int foto, cuadro, enFoto;
+    bool prueba, vista;
+    string carpeta, fotoNombre;
+    int cuadro, enFoto, paso_;
     float proximaCompra, proximoLog;
-    bool tiendaFotografiada;
+    Vector3 camPos, camMira;
 
     void PrepararPrueba()
     {
@@ -20,9 +20,16 @@ public partial class Juego
         carpeta = a[i + 1];
         Directory.CreateDirectory(carpeta);
         Time.captureDeltaTime = 0.05f;
+        UnityEngine.Random.InitState(5);
     }
 
-    static readonly float[] Fotos = { 3, 25, 90, 300, 600, 900, 1200, 1800 };
+    void Foto(string nombre)
+    {
+        fotoNombre = nombre;
+        enFoto = 1;
+    }
+
+    bool hizoInicio, hizoFabrica, hizoAsp, hizoRayo, hizoMedio, hizoGrande, hizoTienda, hizoGolpe, hizoFin;
 
     void LateUpdate()
     {
@@ -30,47 +37,70 @@ public partial class Juego
         Application.targetFrameRate = -1;
         QualitySettings.vSyncCount = 0;
         cuadro++;
-        // Solo se dibuja cuando hace falta una captura
         if (enFoto == 0)
         {
-            string nombre = null;
-            if (foto < Fotos.Length && tiempoJugado >= Fotos[foto]) { nombre = "t" + (int)Fotos[foto]; foto++; }
-            if (nombre != null) { enFoto = 1; fotoNombre = nombre; }
-            else if (!tiendaFotografiada && tiempoJugado > 120) { tiendaFotografiada = true; panel = Panel.Tienda; pestana = 2; enFoto = 1; fotoNombre = "tienda"; }
+            if (!hizoInicio && tiempoJugado > 4) { hizoInicio = true; Foto("01-inicio"); }
+            else if (!hizoGolpe && tiempoJugado > 10 && animGolpe > 0.4f && animGolpe < 0.8f) { hizoGolpe = true; Foto("02-golpe"); }
+            else if (!hizoFabrica && colaTrit.Count > 3) { hizoFabrica = true; Foto("03-fabrica"); vista = true; camPos = new Vector3(1.5f, 4.2f, 0.8f); camMira = new Vector3(-0.5f, 0.6f, 6.8f); }
+            else if (!hizoTienda && tiempoJugado > 150) { hizoTienda = true; panel = Panel.Tienda; categoria = "comprar"; Foto("04-tienda"); }
+            else if (!hizoAsp && Tiene("asp") && herramienta == 1 && tiempoJugado > 30) { hizoAsp = true; Foto("05-aspiradora"); }
+            else if (!hizoMedio && nivelSala >= 2 && bichos.Count > 12) { hizoMedio = true; Foto("06-ampliada"); vista = true; camPos = new Vector3(6, 4.1f, 4); camMira = new Vector3(-3, 0, 17); }
+            else if (!hizoRayo && herramienta == 2 && rayos[0].enabled) { hizoRayo = true; Foto("07-rayo"); }
+            else if (!hizoGrande && nivelSala == 3 && bichos.Count > 20) { hizoGrande = true; Foto("08-bichos"); vista = true; camPos = new Vector3(0, 1.6f, 28.5f); camMira = new Vector3(0, 0.5f, 31); Lineup(); }
+            else if (!hizoFin && ganado) { hizoFin = true; panel = Panel.Victoria; Foto("09-victoria"); }
         }
         if (enFoto > 0)
         {
+            if (vista) { cam.transform.position = camPos; cam.transform.LookAt(camMira); mano.gameObject.SetActive(false); }
             enFoto++;
-            if (enFoto == 5) ScreenCapture.CaptureScreenshot(Path.Combine(carpeta, fotoNombre + ".png"));
-            if (enFoto == 9) { enFoto = 0; panel = ganado ? Panel.Victoria : Panel.Ninguno; }
+            if (enFoto == 4) ScreenCapture.CaptureScreenshot(Path.Combine(carpeta, fotoNombre + ".png"));
+            if (enFoto == 8) { enFoto = 0; vista = false; mano.gameObject.SetActive(true); panel = ganado ? Panel.Victoria : Panel.Ninguno; }
         }
-        cam.enabled = enFoto > 0;
+        cam.enabled = enFoto > 0 || cuadro < 3;
 
         if (tiempoJugado >= proximoLog)
         {
             proximoLog += 60;
             int niveles = 0; foreach (var u in mejoras) niveles += u.nivel;
             Debug.Log("PRUEBA min=" + (int)(tiempoJugado / 60) + " dinero=" + Num(dinero) + " pagado=" + Num(pagado) + " niveles=" + niveles +
-                " zonas=" + (zonas[1] ? 1 : 0) + (zonas[2] ? 1 : 0) + (zonas[3] ? 1 : 0) + " suelo=" + suelo.Count + " bandeja=" + bandeja.Count);
+                " sala=" + nivelSala + " asp=" + N("asp") + " cinta=" + N("cinta") + " robot=" + NumRobots + " rayo=" + N("rayo") + " suelo=" + suelo.Count + " bandeja=" + bandeja.Count);
         }
-        if (ganado && enFoto == 0 && foto < 100) { foto = 100; enFoto = 1; fotoNombre = "victoria"; panel = Panel.Victoria; Debug.Log("PRUEBA GANADA en " + tiempoJugado + " s"); return; }
-        if (ganado && foto == 100 && enFoto == 0) Application.Quit();
+        if (ganado && hizoFin && enFoto == 0) { Debug.Log("PRUEBA GANADA en " + tiempoJugado + " s"); Application.Quit(); }
         if (tiempoJugado > 3600) { Debug.Log("PRUEBA NO TERMINA"); Application.Quit(); }
     }
-    string fotoNombre;
 
-    Vector2 Ir(Vector3 p)
+    // Pone un bicho de cada tipo delante de la camara para revisar los modelos
+    void Lineup()
     {
-        var yo = jugador.position;
-        // Rodea por el pasillo norte de la base para no chocar con maquinas
-        if (yo.z > 7.5f && p.z < 6) p = new Vector3(Mathf.Clamp(yo.x, -5, 5), 0, 5);
-        else if (yo.z < 6.5f && p.z > 7) p = Mathf.Abs(yo.x) > 6 ? new Vector3(0, 0, 4) : new Vector3(Mathf.Clamp(p.x, -6, 6), 0, 9);
-        else if (yo.z > 7 && p.z > 21.5f && yo.z < 21.5f && Mathf.Abs(yo.x) > 7) p = new Vector3(0, 0, 18);
-        var d = p - yo;
-        return d.magnitude < 0.2f ? Vector2.zero : new Vector2(d.x, d.z).normalized;
+        foreach (var b in bichos) Destroy(b.t.gameObject);
+        bichos.Clear();
+        for (int i = 0; i < 5; i++)
+        {
+            CrearBicho(Mathf.Min(i, 3));
+            var b = bichos[bichos.Count - 1];
+            if (i == 4) { Destroy(b.cuerpo.gameObject); b.cuerpo = ModeloBicho(0, true, b.t); }
+            b.t.position = new Vector3((i - 2) * 1.3f, 0, 30.3f);
+            b.t.rotation = Quaternion.identity;
+            b.salto = 3.5f;
+        }
     }
 
-    bool vendiendo;
+    Vector2 Ir(Vector3 p, Vector3 mirar)
+    {
+        var d = p - yo; d.y = 0;
+        // Rodea las maquinas
+        foreach (var o in new[] { PosTrit, PosAgujero, PosChancho })
+        {
+            var a = o - yo; a.y = 0;
+            if (d.magnitude > 1 && a.magnitude < 2.6f && Vector3.Angle(a, d) < 60 && Plano(p, o) > 2.4f)
+                d = Quaternion.Euler(0, Vector3.SignedAngle(a, d, Vector3.up) >= 0 ? 70 : -70, 0) * a;
+        }
+        var cara = d.magnitude < 0.3f ? mirar - yo : d;
+        cara.y = 0;
+        if (cara.sqrMagnitude > 0.01f) giroY = Quaternion.LookRotation(cara).eulerAngles.y;
+        giroX = 18;
+        return d.magnitude < 0.3f ? Vector2.zero : new Vector2(0, 1);
+    }
 
     Vector2 Bot()
     {
@@ -79,28 +109,44 @@ public partial class Juego
         {
             proximaCompra = tiempoJugado + 1;
             Up barata = null;
-            foreach (var u in mejoras) if (u.nivel < u.max && (barata == null || u.Coste < barata.Coste)) barata = u;
-            int z = !zonas[1] ? 1 : !zonas[2] ? 2 : !zonas[3] ? 3 : 0;
-            if (barata != null && (z == 0 || barata.Coste < CosteZona[z] * 0.4)) Comprar(barata);
+            foreach (var u in mejoras)
+            {
+                if (u.nivel >= u.max) continue;
+                bool abierta = true;
+                foreach (var c in Categorias) if (c[0] == u.cat && c[2] != "" && !Tiene(c[2])) abierta = false;
+                // Las compras nuevas pesan menos para que el bot ahorre por ellas
+                if (abierta && (barata == null || u.Coste * (u.cat == "comprar" ? 0.4 : 1) < barata.Coste * (barata.cat == "comprar" ? 0.4 : 1))) barata = u;
+            }
+            if (barata != null) Comprar(barata);
         }
-        int zona = !zonas[1] ? 1 : !zonas[2] ? 2 : !zonas[3] ? 3 : 0;
-        if (zona > 0 && dinero >= CosteZona[zona] - abonado[zona]) return Ir(PadZona[zona]);
-        if (zona == 0 && dinero > Math.Min(Deuda - pagado, 15000)) return Ir(PosChancho);
+        if (dinero > Math.Min(Deuda - pagado, 40000)) return Ir(PosChancho + new Vector3(-1.6f, 0, 0.8f), PosChancho);
 
         bool gel = carga.Exists(c => !c.cubo), cubos = carga.Exists(c => c.cubo);
-        if (cubos && !gel) return Ir(PosAgujero + new Vector3(-2.5f, 0, 1.2f));
-        if (carga.Count >= Capacidad) return Ir(EntradaTrit);
-        if (N("cinta") == 0 && bandeja.Count >= Math.Min(Capacidad, 6)) return Ir(SalidaTrit + new Vector3(0, 0, 1.2f));
-        if (N("cinta") == 0 && bandeja.Count > 0 && colaTrit.Count == 0 && !gel) return Ir(SalidaTrit + new Vector3(0, 0, 1.2f));
+        if (cubos && !gel) return Ir(PosAgujero + new Vector3(-2, 0, 1.5f), PosAgujero);
+        if (carga.Count >= Capacidad) return Ir(PosTrit + new Vector3(0.3f, 0, 2.2f), PosTrit);
+        if (!Tiene("cinta") && (bandeja.Count >= 8 || bandeja.Count > 0 && colaTrit.Count == 0 && !gel)) return Ir(SalidaTrit + new Vector3(0.2f, 0, 1.3f), SalidaTrit);
 
-        int mejorZona = zonas[3] ? 3 : zonas[2] ? 2 : zonas[1] ? 1 : 0;
-        while (mejorZona > 0 && Dano * 8 < VidaBicho[mejorZona]) mejorZona--;
-        Cosa cosa = null; float dc = 6;
-        foreach (var c in suelo) { float d = Plano(c.t.position, jugador.position); if (d < dc) { dc = d; cosa = c; } }
-        if (cosa != null) return Ir(cosa.t.position);
+        int zona = nivelSala;
+        double dps = Tiene("rayo") ? RayoDps : Dano / Intervalo;
+        while (zona > 0 && dps * 4 < VidaBicho[zona]) zona--;
+        // Alterna herramientas como haria una persona
+        Cosa cosa = null; float dc = Tiene("asp") ? AspAlcance : 6;
+        foreach (var c in suelo) { float d = Plano(c.t.position, yo); if (d < dc) { dc = d; cosa = c; } }
+        if (cosa != null)
+        {
+            if (Tiene("asp")) { CambiarHerramienta(1); Ir(yo, cosa.t.position); return Vector2.zero; }
+            return Ir(cosa.t.position, cosa.t.position);
+        }
+        CambiarHerramienta(Tiene("rayo") ? 2 : 0);
         Bicho bicho = null; float db = 999;
-        foreach (var b in bichos) { float d = Plano(b.t.position, jugador.position); if (b.tipo == mejorZona && d < db) { db = d; bicho = b; } }
-        if (bicho != null) return db < Alcance * 0.8f ? Vector2.zero : Ir(bicho.t.position);
-        return gel ? Ir(EntradaTrit) : Ir(new Vector3(ZonaR[mejorZona].center.x, 0, ZonaR[mejorZona].center.y));
+        foreach (var b in bichos) { float d = Plano(b.t.position, yo); if (b.tipo == zona && d < db) { db = d; bicho = b; } }
+        if (bicho != null)
+        {
+            float alcance = Tiene("rayo") ? RayoAlcance : Alcance;
+            if (db < alcance * 0.85f) { Ir(yo, bicho.t.position); return Vector2.zero; }
+            return Ir(bicho.t.position, bicho.t.position);
+        }
+        var centro = new Vector3(0, 0, ZonaZ[zona].x + 2);
+        return gel ? Ir(PosTrit + new Vector3(0.3f, 0, 2.2f), PosTrit) : Ir(centro, centro);
     }
 }

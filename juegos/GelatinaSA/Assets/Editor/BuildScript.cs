@@ -7,14 +7,33 @@ using UnityEngine;
 
 public static class BuildScript
 {
+    static void Guardado(string nombre, System.Action<Material> ajustar)
+    {
+        var ruta = "Assets/Resources/" + nombre + ".mat";
+        if (File.Exists(ruta)) return;
+        var m = new Material(Shader.Find("Standard"));
+        if (ajustar != null) ajustar(m);
+        AssetDatabase.CreateAsset(m, ruta);
+    }
+
     [MenuItem("Juego/Compilar")]
     public static void Build()
     {
         Directory.CreateDirectory("Assets/Resources");
         Directory.CreateDirectory("Assets/Scenes");
-        // Material guardado para que el shader se incluya en la compilacion
-        if (!File.Exists("Assets/Resources/Base.mat"))
-            AssetDatabase.CreateAsset(new Material(Shader.Find("Standard")), "Assets/Resources/Base.mat");
+        // Materiales guardados para que sus variantes de shader se incluyan
+        Guardado("Base", null);
+        Guardado("Relieve", m => { m.SetTexture("_BumpMap", Texture2D.normalTexture); m.EnableKeyword("_NORMALMAP"); });
+        Guardado("Luz", m => { m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; m.SetColor("_EmissionColor", Color.white); });
+        Guardado("Vidrio", m =>
+        {
+            m.SetFloat("_Mode", 3);
+            m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+            m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetInt("_ZWrite", 0);
+            m.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+            m.renderQueue = 3000;
+        });
 
         var escena = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         new GameObject("Juego").AddComponent<Juego>();
@@ -25,6 +44,7 @@ public static class BuildScript
         PlayerSettings.runInBackground = true;
         // Las primitivas se crean por codigo: no quitar clases del motor
         PlayerSettings.stripEngineCode = false;
+        QualitySettings.pixelLightCount = 6;
 
         var destino = EditorUserBuildSettings.activeBuildTarget;
         string salida = "Build/GelatinaSA.exe";
