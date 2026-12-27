@@ -306,7 +306,7 @@ public partial class Juego
     Material Blanco => Mat(Hex(0xf5f5f5), Tex.Liso, 0.6f);
     Material Madera => Mat(Hex(0xb57a43), Tex.Madera, 0.15f);
     Material Oro => Mat(Hex(0xffc83d), Tex.Liso, 0.85f, 0.8f);
-    static readonly Color[] ColorBicho = { Hex(0x4ddb45), Hex(0xff5ea8), Hex(0x3db4ff), Hex(0xa64dff) };
+    static readonly Color[] ColorBicho = { Hex(0x4ddb45), Hex(0xff5ea8), Hex(0x3db4ff), Hex(0xa64dff), Hex(0xff6a1f), Hex(0x2b2f8f) };
 
     Transform ModeloBicho(int tipo, bool oro, Transform padre)
     {
@@ -346,6 +346,20 @@ public partial class Juego
             foreach (float x in new[] { -1f, 1f }) Cono(cuerno, new Vector3(x * 0.3f, 0.77f, -0.05f), 0.12f, 0.4f, cuerpo).localRotation = Rot(0, 0, -x * 35);
             for (int i = 0; i < 7; i++) Bola(Mat(Hex(0x7b1fa2), Tex.Liso, 0.85f), new Vector3(Mathf.Sin(i * 2.4f) * 0.48f, 0.25f + i * 0.07f, 0.12f + Mathf.Abs(Mathf.Cos(i * 2.4f)) * 0.36f), Vector3.one * 0.17f, cuerpo);
         }
+        if (tipo == 4)
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i * Mathf.PI / 3;
+                Cono(Brillante(i % 2 == 0 ? Hex(0xffc21a) : Hex(0xff3d00)), new Vector3(Mathf.Cos(a) * 0.22f, 0.82f, Mathf.Sin(a) * 0.22f), 0.11f, 0.3f + (i % 3) * 0.1f, cuerpo);
+            }
+            foreach (float x in new[] { -0.2f, 0.2f }) Caja(Negro, new Vector3(x, 0.77f, -0.5f), new Vector3(0.24f, 0.06f, 0.06f), cuerpo, 0.02f).localRotation = Rot(0, 0, x > 0 ? 18 : -18);
+        }
+        if (tipo == 5)
+        {
+            for (int i = 0; i < 16; i++) Bola(Brillante(i % 3 == 0 ? Hex(0xffe066) : Color.white), new Vector3(Mathf.Sin(i * 2.4f) * (0.5f - i * 0.018f), 0.15f + i * 0.048f, Mathf.Cos(i * 2.4f) * (0.5f - i * 0.018f)), Vector3.one * (0.035f + (i % 3) * 0.012f), cuerpo);
+            Malla(Toro(0.78f, 0.035f), Brillante(Hex(0xb388ff)), new Vector3(0, 0.45f, 0), cuerpo).localRotation = Rot(14, 0, 12);
+        }
         if (oro)
         {
             Cilindro(Oro, new Vector3(0, 0.99f, 0), 0.2f, 0.1f, cuerpo);
@@ -376,12 +390,9 @@ public partial class Juego
         return t;
     }
 
-    Transform rodillo1, rodillo2, cintaRaiz;
-    readonly List<Transform> rayasCinta = new List<Transform>();
-
-    void ModeloTrituradora()
+    void ModeloTrituradora(Trit maquina)
     {
-        var t = Grupo("Trituradora", PosTrit);
+        var t = maquina.raiz = Grupo("Trituradora", maquina.pos);
         var pintura = Mat(Hex(0x2f7f8f), Tex.Metal, 0.5f, 0.35f);
         foreach (float x in new[] { -0.95f, 0.95f })
             foreach (float z in new[] { -0.75f, 0.75f }) Caja(Oscuro, new Vector3(x, 0.2f, z), new Vector3(0.28f, 0.4f, 0.28f), t);
@@ -390,8 +401,8 @@ public partial class Juego
         // Tolva
         var tolva = Torno("tolva", 4, V(0, 0), V(1.15f, 0), V(1.75f, 0.7f), V(1.62f, 0.7f), V(1.08f, 0.14f), V(0, 0.14f));
         Malla(tolva, Acero, new Vector3(0, 1.17f, 0), t).localRotation = Rot(0, 45, 0);
-        rodillo1 = Rodillo(t, -0.33f);
-        rodillo2 = Rodillo(t, 0.33f);
+        maquina.rodillo1 = Rodillo(t, -0.33f);
+        maquina.rodillo2 = Rodillo(t, 0.33f);
         // Motor, chimenea, medidor y boca de salida
         Cilindro(Oscuro, new Vector3(-1.4f, 0.85f, 0), 0.4f, 0.6f, t).localRotation = Rot(0, 0, 90);
         for (int i = 0; i < 3; i++) Malla(Toro(0.4f, 0.04f), Acero, new Vector3(-1.25f - i * 0.16f, 0.85f, 0), t).localRotation = Rot(0, 0, 90);
@@ -404,7 +415,9 @@ public partial class Juego
         Caja(Negro, new Vector3(1.16f, 0.7f, 0), new Vector3(0.05f, 0.4f, 0.8f), t);
         Caja(Acero, new Vector3(1.45f, 0.45f, 0), new Vector3(0.75f, 0.06f, 0.75f), t).localRotation = Rot(0, 0, -28);
         // Bandeja de salida
-        var b = Grupo("Bandeja", SalidaTrit);
+        var b = maquina.bandejaT = Grupo("Bandeja", maquina.salida);
+        // La boca mira hacia la bandeja
+        if (maquina.salida.x < maquina.pos.x) t.localRotation = Rot(0, 180, 0);
         Caja(Acero, new Vector3(0, 0.08f, 0), new Vector3(1.7f, 0.1f, 1.7f), b);
         foreach (float x in new[] { -0.85f, 0.85f }) Caja(Amarillo, new Vector3(x, 0.18f, 0), new Vector3(0.1f, 0.14f, 1.8f), b, 0.03f, 1);
         foreach (float z in new[] { -0.85f, 0.85f }) Caja(Amarillo, new Vector3(0, 0.18f, z), new Vector3(1.8f, 0.14f, 0.1f), b, 0.03f, 1);
@@ -423,9 +436,9 @@ public partial class Juego
         return r;
     }
 
-    void ModeloAgujero()
+    Transform ModeloAgujero(Vector3 pos)
     {
-        var t = Grupo("Agujero", PosAgujero);
+        var t = Grupo("Agujero", pos);
         var piedra1 = Mat(Hex(0x8d8894), Tex.Piedra, 0.1f);
         var piedra2 = Mat(Hex(0x6f6a78), Tex.Piedra, 0.1f);
         for (int capa = 0; capa < 2; capa++)
@@ -441,19 +454,40 @@ public partial class Juego
         Caja(Madera, new Vector3(0, 2.4f, 0), new Vector3(3.4f, 0.22f, 0.22f), t, 0.04f, 1);
         Caja(Mat(Hex(0x2e7d32), Tex.Madera), new Vector3(0, 2.02f, 0), new Vector3(1.3f, 0.5f, 0.1f), t, 0.05f, 1);
         foreach (float x in new[] { -0.5f, 0.5f }) Cilindro(Oscuro, new Vector3(x, 2.3f, 0), 0.015f, 0.2f, t);
+        return t;
     }
 
-    void ModeloCinta()
+    // Cinta de la bandeja al agujero; se construye a lo largo del eje z local
+    void ModeloCinta(Trit maquina, Vector3 hueco)
     {
-        cintaRaiz = Grupo("Cinta", Vector3.zero);
-        float x0 = SalidaTrit.x + 0.95f, x1 = PosAgujero.x - 1.45f, largo = x1 - x0, z = PosTrit.z;
-        Caja(Mat(Hex(0x222228), Tex.Tela), new Vector3(x0 + largo / 2, 0.38f, z), new Vector3(largo, 0.1f, 0.75f), cintaRaiz, 0.03f, 2);
-        foreach (float d in new[] { -0.42f, 0.42f }) Caja(Acero, new Vector3(x0 + largo / 2, 0.42f, z + d), new Vector3(largo, 0.14f, 0.07f), cintaRaiz);
-        foreach (float x in new[] { x0, x1 }) Cilindro(Oscuro, new Vector3(x, 0.38f, z), 0.12f, 0.9f, cintaRaiz).localRotation = Rot(90, 0, 0);
-        for (float x = x0 + 0.3f; x < x1; x += 1.1f)
-            foreach (float d in new[] { -0.33f, 0.33f }) Caja(Oscuro, new Vector3(x, 0.18f, z + d), new Vector3(0.1f, 0.36f, 0.1f), cintaRaiz);
-        rayasCinta.Clear();
-        for (float x = x0 + 0.2f; x < x1; x += 0.5f) rayasCinta.Add(Caja(Mat(Hex(0xffc107)), new Vector3(x, 0.436f, z), new Vector3(0.08f, 0.012f, 0.6f), cintaRaiz, 0));
+        var dir = hueco - maquina.salida; dir.y = 0;
+        maquina.finCinta = hueco - dir.normalized * 1.45f;
+        var t = maquina.cinta = Grupo("Cinta", maquina.salida);
+        t.localRotation = Quaternion.LookRotation(dir);
+        float z0 = 0.95f, z1 = Plano(maquina.salida, maquina.finCinta), largo = z1 - z0;
+        Caja(Mat(Hex(0x222228), Tex.Tela), new Vector3(0, 0.38f, z0 + largo / 2), new Vector3(0.75f, 0.1f, largo), t, 0.03f, 2);
+        foreach (float d in new[] { -0.42f, 0.42f }) Caja(Acero, new Vector3(d, 0.42f, z0 + largo / 2), new Vector3(0.07f, 0.14f, largo), t);
+        foreach (float z in new[] { z0, z1 }) Cilindro(Oscuro, new Vector3(0, 0.38f, z), 0.12f, 0.9f, t).localRotation = Rot(0, 0, 90);
+        for (float z = z0 + 0.3f; z < z1; z += 1.1f)
+            foreach (float d in new[] { -0.33f, 0.33f }) Caja(Oscuro, new Vector3(d, 0.18f, z), new Vector3(0.1f, 0.36f, 0.1f), t);
+        for (float z = z0 + 0.2f; z < z1; z += 0.5f) maquina.rayas.Add(Caja(Mat(Hex(0xffc107)), new Vector3(0, 0.436f, z), new Vector3(0.6f, 0.012f, 0.08f), t, 0));
+    }
+
+    Transform pulidora;
+    void MostrarPulidora(bool activa)
+    {
+        if (pulidora == null)
+        {
+            var t = pulidora = Grupo("Pulidora", new Vector3(-7.6f, 0, 2));
+            var chapa = Mat(Hex(0x8e44ad), Tex.Metal, 0.7f, 0.4f);
+            Caja(chapa, new Vector3(0, 0.55f, 0), new Vector3(1.4f, 1.1f, 1.2f), t, 0.18f, 1);
+            Caja(Amarillo, new Vector3(0, 0.2f, 0), new Vector3(1.45f, 0.16f, 1.25f), t, 0.03f, 1);
+            Cilindro(Gel(Hex(0x9ff3ff)), new Vector3(0, 1.45f, 0), 0.42f, 0.7f, t);
+            Bola(Brillante(Hex(0xffe27a), 1.2f), new Vector3(0, 1.45f, 0), Vector3.one * 0.35f, t);
+            Cilindro(Acero, new Vector3(0, 1.85f, 0), 0.46f, 0.12f, t);
+            for (int i = 0; i < 3; i++) Malla(Toro(0.44f, 0.025f), Oro, new Vector3(0, 1.2f + i * 0.22f, 0), t);
+        }
+        pulidora.gameObject.SetActive(activa);
     }
 
     void ModeloTienda()
@@ -565,9 +599,15 @@ public partial class Juego
         return t;
     }
 
-    void ModeloRobot(Transform t)
+    void ModeloRobot(Transform t, bool cazador)
     {
-        var chapa = Mat(Hex(0xeceff1), Tex.Metal, 0.7f, 0.3f);
+        var chapa = Mat(cazador ? Hex(0xe0533d) : Hex(0xeceff1), Tex.Metal, 0.7f, 0.3f);
+        if (cazador)
+        {
+            Cilindro(Madera, new Vector3(0.45f, 0.75f, 0.2f), 0.035f, 0.6f, t).localRotation = Rot(35, 0, 0);
+            Caja(Acero, new Vector3(0.45f, 1.02f, 0.39f), new Vector3(0.18f, 0.18f, 0.3f), t, 0.04f).localRotation = Rot(35, 0, 0);
+            foreach (float x in new[] { -0.2f, 0.2f }) Cono(Negro, new Vector3(x, 0.78f, 0), 0.07f, 0.22f, t).localRotation = Rot(0, 0, -x * 120);
+        }
         Caja(chapa, new Vector3(0, 0.55f, 0), new Vector3(0.6f, 0.5f, 0.55f), t, 0.16f, 1);
         Caja(Negro, new Vector3(0, 0.6f, 0.27f), new Vector3(0.42f, 0.22f, 0.04f), t, 0.02f);
         foreach (float x in new[] { -0.09f, 0.09f }) Bola(Brillante(Hex(0x29e7ff)), new Vector3(x, 0.6f, 0.295f), Vector3.one * 0.08f, t);
@@ -581,6 +621,24 @@ public partial class Juego
         }
     }
 
+    // Companeros de sala
+    Transform ModeloAvatar(int id)
+    {
+        var t = Grupo("Avatar", new Vector3(0, 0, 1.8f));
+        var color = new[] { Hex(0x1e88e5), Hex(0xfb8c00), Hex(0x8e24aa), Hex(0x43a047) }[id % 4];
+        var ropa = Mat(color, Tex.Tela);
+        var piel = Mat(Hex(0xffcc9c), Tex.Liso, 0.3f);
+        foreach (float x in new[] { -0.17f, 0.17f }) Caja(Mat(Hex(0x37302c), Tex.Tela), new Vector3(x, 0.35f, 0), new Vector3(0.22f, 0.7f, 0.26f), t, 0.08f, 3);
+        Caja(ropa, new Vector3(0, 1.02f, 0), new Vector3(0.64f, 0.68f, 0.38f), t, 0.16f, 3);
+        foreach (float x in new[] { -0.42f, 0.42f }) { Caja(ropa, new Vector3(x, 1.05f, 0), new Vector3(0.17f, 0.56f, 0.2f), t, 0.08f, 3); Bola(piel, new Vector3(x, 0.72f, 0), Vector3.one * 0.17f, t); }
+        Bola(piel, new Vector3(0, 1.6f, 0), Vector3.one * 0.46f, t);
+        Bola(Mat(color * 0.8f, Tex.Liso, 0.6f), new Vector3(0, 1.74f, 0), new Vector3(0.52f, 0.28f, 0.52f), t);
+        Caja(Mat(color * 0.8f), new Vector3(0, 1.72f, 0.27f), new Vector3(0.3f, 0.05f, 0.22f), t, 0.02f);
+        foreach (float x in new[] { -0.09f, 0.09f }) Bola(Negro, new Vector3(x, 1.62f, 0.22f), Vector3.one * 0.06f, t);
+        Caja(Mat(Hex(0x6d4c41), Tex.Tela), new Vector3(0, 1.05f, -0.3f), new Vector3(0.46f, 0.55f, 0.24f), t, 0.1f, 3);
+        return t;
+    }
+
     // ---------- La nave ----------
     Transform sala;
 
@@ -588,7 +646,7 @@ public partial class Juego
     {
         if (sala != null) Destroy(sala.gameObject);
         sala = Grupo("Sala", Vector3.zero);
-        float w = Ancho, d = Fondo_, alto = 4.6f, mx = w / 2;
+        float w = Ancho, d = Largo, alto = 4.6f, mx = w / 2;
         var piso = Mat(Hex(0xa7a39c), Tex.Hormigon, 0.35f);
         var muro = Mat(Color.white, Tex.Ladrillo, 0.05f);
         var zocalo = Mat(Hex(0x4a5568), Tex.Metal, 0.3f, 0.3f);
@@ -598,7 +656,7 @@ public partial class Juego
         {
             var z0 = ZonaZ[i];
             var tinte = Mat(Color.Lerp(Hex(0xa7a39c), ColorBicho[i], 0.35f), Tex.Hormigon, 0.35f);
-            Caja(tinte, new Vector3(0, 0.004f, z0.x + 2.5f), new Vector3(w - 0.1f, 0.01f, 5), sala, 0, 0.28f);
+            Caja(tinte, new Vector3(0, 0.004f, (z0.x + z0.y) / 2), new Vector3(w - 0.1f, 0.01f, z0.y - z0.x), sala, 0, 0.28f);
             Caja(Amarillo, new Vector3(0, 0.012f, z0.x), new Vector3(w - 0.1f, 0.012f, 0.25f), sala, 0, 1);
         }
         Pared(muro, new Vector3(0, alto / 2, -0.25f), new Vector3(w + 1, alto, 0.5f));
@@ -652,3 +710,4 @@ public partial class Juego
     void Pared(Material m, Vector3 pos, Vector3 s) =>
         Caja(m, pos, s, sala, 0, 0.45f).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 }
+

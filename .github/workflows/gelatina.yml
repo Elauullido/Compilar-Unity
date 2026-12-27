@@ -42,11 +42,18 @@ jobs:
           sudo chmod +x "$APP/GelatinaSA"
           sudo chown -R "$USER" "$APP"
           mkdir -p capturas
-          timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" "$APP/GelatinaSA" -prueba "$PWD/capturas" \
+          timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" "$APP/GelatinaSA" -prueba "$PWD/capturas" \
             -screen-width 1280 -screen-height 720 -screen-fullscreen 0 -logFile "$PWD/capturas/juego.log" || true
           grep -E "PRUEBA|Exception" capturas/juego.log | head -100 > capturas/resumen.txt || true
+          # Prueba en linea: un anfitrion y un invitado en la misma sala
+          jugar() { timeout 150 xvfb-run -a -s "-screen 0 1280x720x24" "$APP/GelatinaSA" -prueba "$PWD/capturas" "$@" -screen-width 960 -screen-height 540 -screen-fullscreen 0; }
+          jugar -crear -logFile "$PWD/capturas/anfitrion.log" &
+          for i in $(seq 1 60); do [ -s capturas/codigo.txt ] && break; sleep 1; done
+          jugar -unirse "$(cat capturas/codigo.txt)" -logFile "$PWD/capturas/invitado.log" || true
+          wait || true
+          grep -hE "PRUEBA|Exception" capturas/anfitrion.log capturas/invitado.log | head -80 >> capturas/resumen.txt || true
           cat capturas/resumen.txt
-          rm capturas/juego.log
+          rm capturas/*.log capturas/codigo.txt
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
           mv capturas /tmp/capturas
@@ -84,6 +91,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view gelatina-v2 >/dev/null 2>&1 || gh release create gelatina-v2 --target "$GITHUB_SHA" --latest=false \
-            --title "Gelatina S.A." --notes "APK para Android y ZIP para Windows (descomprimir y abrir GelatinaSA.exe)."
-          gh release upload gelatina-v2 salida/GelatinaSA.apk salida/GelatinaSA-Windows.zip --clobber
+          gh release view gelatina-v3 >/dev/null 2>&1 || gh release create gelatina-v3 --target "$GITHUB_SHA" --latest=false \
+            --title "Gelatina S.A." --notes "APK para Android y ZIP para Windows (descomprimir y abrir GelatinaSA.exe). Cooperativo de hasta 4 con codigo de sala."
+          gh release upload gelatina-v3 salida/GelatinaSA.apk salida/GelatinaSA-Windows.zip --clobber

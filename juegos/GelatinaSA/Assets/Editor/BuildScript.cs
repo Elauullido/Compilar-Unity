@@ -44,6 +44,7 @@ public static class BuildScript
         PlayerSettings.runInBackground = true;
         // Las primitivas se crean por codigo: no quitar clases del motor
         PlayerSettings.stripEngineCode = false;
+        PlayerSettings.Android.forceInternetPermission = true;
         QualitySettings.pixelLightCount = 6;
 
         var destino = EditorUserBuildSettings.activeBuildTarget;
