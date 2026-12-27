@@ -34,10 +34,19 @@ jobs:
           ZIP=$(find "$RUNNER_TEMP/zip" -name '*.zip' ! -name 'juego-windows.zip' | head -n 1)
           [ -n "$ZIP" ] || { echo "::error::El release no tiene un .zip"; exit 1; }
           unzip -q "$ZIP" -d "$RUNNER_TEMP/src"
-          VERSION=$(find "$RUNNER_TEMP/src" -path '*/ProjectSettings/ProjectVersion.txt' ! -path '*/__MACOSX/*' | head -n 1)
-          [ -n "$VERSION" ] || { echo "::error::No es un proyecto de Unity (faltan Assets y ProjectSettings)"; exit 1; }
-          mv "$(dirname "$(dirname "$VERSION")")" project
+          ASSETS=$(find "$RUNNER_TEMP/src" -type d -name Assets ! -path '*/__MACOSX/*' ! -path '*/Library/*' | head -n 1)
+          [ -n "$ASSETS" ] || { echo "::error::No es un proyecto de Unity (falta la carpeta Assets)"; exit 1; }
+          mv "$(dirname "$ASSETS")" project
           rm -rf project/Library project/Temp
+          # Si el .zip no trae la versión de Unity, se usa una por defecto
+          if [ ! -f project/ProjectSettings/ProjectVersion.txt ]; then
+            mkdir -p project/ProjectSettings
+            echo "m_EditorVersion: 6000.3.8f1" > project/ProjectSettings/ProjectVersion.txt
+          fi
+          # Proyectos con su propio script de compilación para Windows
+          if grep -qs "class BuildScript" project/Assets/Editor/BuildScript.cs; then
+            echo "METODO=BuildScript.Build" >> "$GITHUB_ENV"
+          fi
           mkdir -p project/Assets/Editor
           cat > project/Assets/Editor/AjusteWeb.cs <<'CS'
           using UnityEditor;
@@ -56,6 +65,8 @@ jobs:
           CS
 
       - uses: game-ci/unity-builder@v6
+        # El script propio solo genera Windows, así que se omite WebGL
+        if: ${{ env.METODO == '' || matrix.plataforma == 'StandaloneWindows64' }}
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
@@ -65,11 +76,19 @@ jobs:
           buildName: juego
           versioning: None
           allowDirtyBuild: true
+          buildMethod: ${{ env.METODO }}
+
+      - name: Recoger el .exe del script propio
+        if: ${{ env.METODO != '' && matrix.plataforma == 'StandaloneWindows64' }}
+        run: |
+          sudo mkdir -p build/StandaloneWindows64
+          sudo cp -r project/Build/. build/StandaloneWindows64/
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.plataforma }}
           path: build/${{ matrix.plataforma }}
+          if-no-files-found: ignore
 
   publicar:
     needs: compilar
