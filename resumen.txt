@@ -1,0 +1,6 @@
+PRUEBA sin apretar, bolsa: 0 en el suelo: 3
+PRUEBA tras apretar, bolsa: 2
+PRUEBA bolsa: 8 rotas: 4
+PRUEBA plata tras hoyo: 28 comido: 8
+PRUEBA alcancia: +224.00000333786 robots: 3
+PRUEBA deuda: 0
