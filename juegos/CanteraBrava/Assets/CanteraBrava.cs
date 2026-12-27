@@ -27,6 +27,9 @@ public class CanteraBrava : MonoBehaviour
     static readonly int[] EPrecio = { 30, 40, 100, 200 };
     static readonly int[] EMax = { 15, 6, 12, 6 };
 
+    // Mejora de mineral: nivel 0 solo piedra; cada compra suma el siguiente
+    static readonly int[] MPrecio = { 60, 300, 1200, 4500 };
+    int mineral;
     const float CorazonVida = 3000;
     static readonly Vector3 PMesa = new Vector3(0, 0, -12);
     static readonly Vector3 PVenta = new Vector3(10, 0, -5);
@@ -202,20 +205,19 @@ public class CanteraBrava : MonoBehaviour
         Modelos.Cajon(m, new Vector3(-12.8f, 0, -8.5f), 1.1f);
         Modelos.Cajon(m, new Vector3(13, 0, -12), 1.3f);
 
-        // Vetas: mientras mas al fondo, mejores
+        // Vetas repartidas en filas; el tipo depende de la mejora de mineral
         int[] cuantas = { 9, 7, 6, 5, 4 };
         float[] fila = { 0.5f, 4, 7.5f, 11, 14 };
-        int n = 0;
-        for (int tipo = 0; tipo < 5; tipo++)
-            for (int i = 0; i < cuantas[tipo]; i++, n++)
+        for (int f = 0; f < 5; f++)
+            for (int i = 0; i < cuantas[f]; i++)
             {
-                float x = -14 + 28f * (i + 0.5f) / cuantas[tipo] + entre(-0.5f, 0.5f);
-                if (tipo == 4) x = i < 2 ? -13 + i * 4 : 9 + (i - 2) * 4;
-                Roca r = new Roca { tipo = tipo, viva = true, vidaMax = VVida[tipo], vida = VVida[tipo] };
-                r.t = Modelos.Grupo("veta", m, new Vector3(x, 0, fila[tipo] + entre(-0.9f, 0.9f)));
-                Modelos.Veta(r.t, tipo, n);
+                float x = -14 + 28f * (i + 0.5f) / cuantas[f] + entre(-0.5f, 0.5f);
+                if (f == 4) x = i < 2 ? -13 + i * 4 : 9 + (i - 2) * 4;
+                Roca r = new Roca();
+                r.t = Modelos.Grupo("veta", m, new Vector3(x, 0, fila[f] + entre(-0.9f, 0.9f)));
                 rocas.Add(r);
             }
+        Repartir();
 
         corazonT = Modelos.Grupo("Corazon de Oro", m, PCorazon);
         Modelos.Piedra(corazonT, new Vector3(0, 1.3f, 0), new Vector3(4, 3, 3.4f), new Color(0.24f, 0.17f, 0.2f), 3);
@@ -227,6 +229,39 @@ public class CanteraBrava : MonoBehaviour
         }
         Modelos.Cilindro(corazonT, new Vector3(0, 3.6f, 0), 1.1f, 2.6f, Modelos.Oro, default(Vector3), 0, 0.5f);
         corazonT.gameObject.SetActive(corazon > 0);
+    }
+
+    // Mezcla la piedra y todos los minerales desbloqueados entre las vetas.
+    void Repartir()
+    {
+        for (int i = 0; i < rocas.Count; i++)
+        {
+            Roca r = rocas[i];
+            r.tipo = (i * 7 + 3) % (mineral + 1);
+            r.vida = r.vidaMax = VVida[r.tipo];
+            r.viva = true;
+            foreach (Transform hijo in r.t) Destroy(hijo.gameObject);
+            r.t.gameObject.SetActive(true);
+            Modelos.Veta(r.t, r.tipo, i);
+        }
+        apuntada = null;
+    }
+
+    // Herramienta que hace falta para sacarle provecho al siguiente mineral.
+    string Falta()
+    {
+        int pide = VPide[mineral + 1];
+        for (int h = 0; h < 5; h++) if (tengo[h] && HNivel[h] >= pide) return null;
+        return HNombre[pide == 3 ? 4 : pide];
+    }
+
+    void MejorarMineral()
+    {
+        if (mineral >= MPrecio.Length || Falta() != null || !Pagar(MPrecio[mineral])) return;
+        mineral++;
+        Repartir();
+        Avisar("¡Ahora aparece " + VNombre[mineral].ToUpper() + " en la cantera!");
+        Guardar();
     }
 
     void CrearAyudante(int i)
@@ -445,23 +480,24 @@ public class CanteraBrava : MonoBehaviour
 
     // ---------- Misiones ----------
     static readonly string[] MTexto = {
-        "Rompe 3 rocas", "Vende en el cuadro verde", "Compra una mejora (cuadro MEJORAS)",
+        "Rompe 3 rocas", "Vende en el cuadro verde", "Compra una mejora (cuadro MEJORAS)", "Desbloquea el Cobre (cuadro MEJORAS)",
         "Compra el Pico de hierro (cuadro HERRAMIENTAS)", "Compra un extra (cuadro TIENDA)", "Gana $1500 en total",
         "Compra el Mazo o el Taladro", "Compra el Pico de diamante", "Rompe el CORAZÓN DE ORO, al fondo" };
-    static readonly int[] MPremio = { 10, 15, 30, 60, 80, 250, 400, 1500, 0 };
+    static readonly int[] MPremio = { 10, 15, 30, 40, 60, 80, 250, 400, 1500, 0 };
 
     bool Cumplida(int m)
     {
         switch (m)
         {
+            case 3: return mineral >= 1;
             case 0: return rotas >= 3;
             case 1: return ventas >= 1;
             case 2: for (int i = 0; i < 5; i++) if (filo[i] + ritmo[i] > 0) return true; return false;
-            case 3: return tengo[1];
-            case 4: return extra[0] + extra[1] + extra[2] + extra[3] > 0;
-            case 5: return ganado >= 1500;
-            case 6: return tengo[2] || tengo[3];
-            case 7: return tengo[4];
+            case 4: return tengo[1];
+            case 5: return extra[0] + extra[1] + extra[2] + extra[3] > 0;
+            case 6: return ganado >= 1500;
+            case 7: return tengo[2] || tengo[3];
+            case 8: return tengo[4];
             default: return corazon <= 0;
         }
     }
@@ -695,13 +731,21 @@ public class CanteraBrava : MonoBehaviour
         {
             Texto(new Rect(x, y - 6, 740, 30), "Mejora las herramientas que ya tienes", 18, Color.gray);
             y += 30;
-            for (int h = 0; h < 5; h++, y += 72)
+            for (int h = 0; h < 5; h++, y += 60)
             {
-                Fondo(new Rect(x + 16, y, 708, 64), oscuro);
-                Texto(new Rect(x + 30, y, 260, 64), tengo[h] ? HNombre[h] : HNombre[h] + " (sin comprar)", 20, tengo[h] ? Color.white : Color.gray, TextAnchor.MiddleLeft);
+                Fondo(new Rect(x + 16, y, 708, 54), oscuro);
+                Texto(new Rect(x + 30, y, 260, 54), tengo[h] ? HNombre[h] : HNombre[h] + " (sin comprar)", 20, tengo[h] ? Color.white : Color.gray, TextAnchor.MiddleLeft);
                 if (!tengo[h]) continue;
-                if (Boton(new Rect(x + 296, y + 6, 208, 52), filo[h] >= 15 ? "Fuerza MÁX" : "Fuerza " + filo[h] + "  $" + CostoFilo(h), verde, filo[h] < 15 && plata >= CostoFilo(h))) Mejorar(h, true);
-                if (Boton(new Rect(x + 510, y + 6, 208, 52), ritmo[h] >= 8 ? "Rapidez MÁX" : "Rapidez " + ritmo[h] + "  $" + CostoRitmo(h), verde, ritmo[h] < 8 && plata >= CostoRitmo(h))) Mejorar(h, false);
+                if (Boton(new Rect(x + 296, y + 4, 208, 46), filo[h] >= 15 ? "Fuerza MÁX" : "Fuerza " + filo[h] + "  $" + CostoFilo(h), verde, filo[h] < 15 && plata >= CostoFilo(h))) Mejorar(h, true);
+                if (Boton(new Rect(x + 510, y + 4, 208, 46), ritmo[h] >= 8 ? "Rapidez MÁX" : "Rapidez " + ritmo[h] + "  $" + CostoRitmo(h), verde, ritmo[h] < 8 && plata >= CostoRitmo(h))) Mejorar(h, false);
+            }
+            Fondo(new Rect(x + 16, y + 4, 708, 64), new Color(0.35f, 0.24f, 0.08f, 0.9f));
+            bool max = mineral >= MPrecio.Length;
+            Texto(new Rect(x + 30, y + 4, 450, 64), max ? "Mineral: ya aparecen todos" : "Mineral nuevo: " + VNombre[mineral + 1] + "\nVale $" + VValor[mineral + 1] + " cada uno", 20, Modelos.Oro, TextAnchor.MiddleLeft);
+            if (!max)
+            {
+                string falta = Falta();
+                if (Boton(new Rect(x + 450, y + 10, 268, 52), falta != null ? "Pide " + falta : "Desbloquear $" + MPrecio[mineral], verde, falta == null && plata >= MPrecio[mineral])) MejorarMineral();
             }
         }
         else if (menu == 1)
@@ -751,7 +795,7 @@ public class CanteraBrava : MonoBehaviour
         if (probando) return;
         PlayerPrefs.SetString("v2", string.Join(";", new[] { plata.ToString(CultureInfo.InvariantCulture), ganado.ToString(CultureInfo.InvariantCulture),
             equipada.ToString(), mision.ToString(), rotas.ToString(), ventas.ToString(), Mathf.CeilToInt(corazon).ToString(),
-            Lista(System.Array.ConvertAll(tengo, b => b ? 1 : 0)), Lista(filo), Lista(ritmo), Lista(extra) }));
+            Lista(System.Array.ConvertAll(tengo, b => b ? 1 : 0)), Lista(filo), Lista(ritmo), Lista(extra), mineral.ToString() }));
         PlayerPrefs.Save();
     }
 
@@ -770,6 +814,8 @@ public class CanteraBrava : MonoBehaviour
         Leer(p[7], t);
         for (int i = 0; i < 5; i++) tengo[i] = i == 0 || t[i] == 1;
         Leer(p[8], filo); Leer(p[9], ritmo); Leer(p[10], extra);
+        if (p.Length > 11) int.TryParse(p[11], out mineral);
+        mineral = Mathf.Clamp(mineral, 0, MPrecio.Length);
     }
 
     void OnApplicationPause(bool pausa) { if (pausa && cam != null) Guardar(); }
@@ -812,12 +858,20 @@ public class CanteraBrava : MonoBehaviour
             yield return new WaitForSeconds(0.3f);
             Mirar(Cuadros[i], 180, 8);
             yield return new WaitForSeconds(0.3f);
-            if (i == 0) Mejorar(0, true);
+            if (i == 0) { Mejorar(0, true); MejorarMineral(); }
             if (i == 1) { ComprarExtra(0); ComprarExtra(3); ComprarExtra(3); }
             if (i == 2) { ComprarHerramienta(1); ComprarHerramienta(2); ComprarHerramienta(3); ComprarHerramienta(4); }
             Debug.Log("PRUEBA menu abierto: " + menu);
             yield return Foto(carpeta, "4-menu-" + CNombre[i]);
         }
+        for (int i = 0; i < 4; i++) MejorarMineral();
+        Debug.Log("PRUEBA mineral: " + mineral);
+        Mirar(new Vector3(0, 0, -5), 180, 8);
+        yield return new WaitForSeconds(0.3f);
+        Mirar(Cuadros[0], 180, 8);
+        yield return Foto(carpeta, "4b-menu-minerales");
+        Mirar(new Vector3(0, 0, -5), 0, 14);
+        yield return Foto(carpeta, "4c-todos-los-minerales");
         Mirar(new Vector3(-9, 0, -3), -100, 8);
         yield return Foto(carpeta, "5-ayudantes");
         for (int i = 1; i < 5; i++)
