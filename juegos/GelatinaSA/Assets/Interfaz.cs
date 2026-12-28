@@ -377,6 +377,9 @@ public partial class Juego
             ModeloRobot(raiz, caz);
             iconos[caz ? 104 : 103] = Icono(raiz, Color.white, new Vector3(-0.4f, -0.35f, -1));
         }
+        CrearCiudad();
+        iconos[105] = Icono(ModeloEdificio(1, 1), Color.cyan, new Vector3(0.5f, -0.4f, 1));
+        ciudadRaiz.gameObject.SetActive(false);
     }
 
     Texture2D Icono(Transform modelo, Color color, Vector3 mirada, float inclinar = 0)
@@ -509,6 +512,7 @@ public partial class Juego
         Circulo(new Vector2(48, 46), 17, new Color(1f, 0.88f, 0.4f));
         Sombra(new Rect(30, 30, 36, 32), "$", sCentro, new Color(0.55f, 0.35f, 0f));
         Sombra(new Rect(84, 24, 210, 46), Num(dinero), sDinero, new Color(0.6f, 1f, 0.55f));
+        if (fase != Jugando_) return;
         var cuota = new Rect(W / 2 - 180, 12, 360, 34);
         Barra(cuota, (float)(vendido / Cuota), vendido >= Cuota ? Verde : Dorado);
         Sombra(cuota, (vendido >= Cuota ? "¡CUOTA LOGRADA!  " : "Vendido $") + Num(vendido) + " / $" + Num(Cuota), sPrecio, Color.white);

@@ -191,28 +191,18 @@ public partial class Juego
         Caja2D(r, new Color(0.08f, 0.09f, 0.15f, 0.97f));
         Sombra(new Rect(r.x, r.y + 24, r.width, 56), ronda > 1 ? "¡RONDA " + (ronda - 1) + " SUPERADA!" : "DESCANSO", sGrande, Dorado);
         Sombra(new Rect(r.x, r.y + 92, r.width, 30), "Siguiente: ronda " + ronda + "  ·  vender $" + Num(Cuota) + " en " + (int)DuracionRonda + " s", sCentro, Color.white);
-        if (Tarjeton(new Rect(r.x + 30, r.y + 150, 250, 250), "CIUDAD", "Construye tu\nciudadcita", Morado, -1)) IrCiudad();
+        if (Tarjeton(new Rect(r.x + 30, r.y + 150, 250, 250), "CIUDAD", "Construye tu\nciudadcita", Morado, 105)) IrCiudad();
         if (Tarjeton(new Rect(r.x + 295, r.y + 150, 250, 250), "TIENDA", "Herramientas,\nmáquinas y mejoras", Azul, 100)) { panel = Panel.Tienda; categoria = "comprar"; }
         if (esInvitado) Tarjeton(new Rect(r.x + 560, r.y + 150, 250, 250), "CONTINUAR", "Lo decide el\nanfitrión", Gris, 2);
         else if (Tarjeton(new Rect(r.x + 560, r.y + 150, 250, 250), "CONTINUAR", "Jugar la\nronda " + ronda, Verde, 2)) EmpezarRonda();
-        Sombra(new Rect(r.x, r.y + 418, r.width, 28), "Lo que compres y construyas se queda hasta que pierdas (la ciudad, siempre)", sPrecio, new Color(0.75f, 0.8f, 0.95f));
+        Sombra(new Rect(r.x, r.y + 418, r.width, 28), "Las mejoras duran hasta que pierdas. La ciudad, para siempre.", sPrecio, new Color(0.75f, 0.8f, 0.95f));
         if (Boton(new Rect(r.x + 280, r.y + 452, 280, 52), "Menú principal", Gris)) { Guardar(); Salir(""); }
     }
 
     bool Tarjeton(Rect r, string titulo, string texto, Color c, int icono)
     {
         bool b = Boton(r, "", c);
-        if (icono >= 0) GUI.DrawTexture(new Rect(r.x + 70, r.y + 56, 110, 110), iconos[icono]);
-        else
-        {
-            // Dibujo de casitas
-            for (int i = 0; i < 3; i++)
-            {
-                float x = r.x + 52 + i * 52, alto = i == 1 ? 82 : 54;
-                Caja2D(new Rect(x, r.y + 156 - alto, 44, alto), Color.white);
-                Caja2D(new Rect(x + 14, r.y + 132, 16, 24), Naranja);
-            }
-        }
+        GUI.DrawTexture(new Rect(r.x + 60, r.y + 50, 130, 130), iconos[icono]);
         Sombra(new Rect(r.x, r.y + 14, r.width, 40), titulo, new GUIStyle(sCentro) { fontSize = 30 }, Color.white);
         Sombra(new Rect(r.x, r.y + 172, r.width, 64), texto, sPrecio, Color.white);
         return b;

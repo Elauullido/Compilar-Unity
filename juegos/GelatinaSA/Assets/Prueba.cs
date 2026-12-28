@@ -90,7 +90,7 @@ public partial class Juego
             ultimaFase = fase;
             if (fase != Jugando_)
                 Debug.Log("PRUEBA fin ronda=" + (fase == Derrota_ ? ronda : ronda - 1) + " fase=" + fase + " vendido=" + (int)vendido + " cuota=" + (long)Cuotas[Mathf.Clamp(ronda - 2, 0, RondaFinal - 1)] +
-                    " dinero=" + Num(dinero) + " sala=" + nivelSala + " min=" + (int)(tiempoJugado / 60) + " fuerza=" + N("fuerza"));
+                    " dinero=" + Num(dinero) + " sala=" + nivelSala + " suelo=" + suelo.Count + " mochila=" + Llevo(false) + "+" + Llevo(true) + " pos=" + yo.pos + " min=" + (int)(tiempoJugado / 60) + " fuerza=" + N("fuerza"));
         }
         if (fase == Jugando_)
         {
@@ -267,9 +267,15 @@ public partial class Juego
             return Vector2.zero;
         }
 
-        int zona = nivelSala;
+        int zona = 0;
         double dps = Math.Max(Dano / Intervalo, Tiene("rayo") ? RayoDps : 0);
-        while (zona > 0 && dps * 4 < VidaBicho[zona]) zona--;
+        // Como una persona: la zona que mas dinero da por segundo, contando golpes y paseo
+        double mejorRitmo = 0;
+        for (int z = 0; z <= nivelSala; z++)
+        {
+            double ritmo = ValorBicho[z] / (VidaBicho[z] / dps + 1 + Plano(new Vector3(0, 0, ZonaZ[z].x + 2), trits[trit].pos) / 25);
+            if (VidaBicho[z] <= dps * 6 && ritmo > mejorRitmo) { mejorRitmo = ritmo; zona = z; }
+        }
         CambiarHerramienta(Tiene("rayo") ? 2 : 0);
         Bicho bicho = null; float db = 999;
         foreach (var b in bichos) { float d = Plano(b.t.position, yo.pos); if (b.tipo == zona && d < db) { db = d; bicho = b; } }
