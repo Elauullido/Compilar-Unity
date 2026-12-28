@@ -8,8 +8,8 @@ public partial class Juego
     const int Sala_ = 0, Jugando_ = 1, Descanso_ = 2, Derrota_ = 3, Victoria_ = 4;
     const int RondaFinal = 20;
     static readonly double[] Cuotas = {
-        60, 150, 300, 500, 800, 1200, 1600, 2200, 3200, 4500,
-        6500, 9000, 12000, 16000, 22000, 30000, 42000, 60000, 80000, 100000 };
+        100, 300, 550, 900, 1300, 2000, 3000, 6000, 14000, 35000,
+        60000, 110000, 170000, 260000, 500000, 900000, 1500000, 2200000, 2800000, 3200000 };
 
     int ronda = 1, fase = Sala_, mejorRonda = 1;
     float resta;
