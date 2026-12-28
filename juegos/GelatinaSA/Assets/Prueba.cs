@@ -59,6 +59,11 @@ public partial class Juego
     void LateUpdate()
     {
         if (!prueba || muerto) return;
+        if (!listo)
+        {
+            if (!pruebaRed && avance > 0.6f && hechas.Add("00-carga")) ScreenCapture.CaptureScreenshot(Path.Combine(carpeta, "00-carga.png"));
+            return;
+        }
         if (!pruebaRed) { Application.targetFrameRate = -1; QualitySettings.vSyncCount = 0; }
         cuadro++;
         if (pruebaRed) FotosRed(); else FotosSolo();
@@ -80,7 +85,7 @@ public partial class Juego
     {
         if (!jugando)
         {
-            if (Una("01-menu", cuadro > 5)) despues = () => panel = Panel.Multi;
+            if (Una("01-menu", cuadro > 40 && cortina < 0)) despues = () => panel = Panel.Multi;
             else if (Una("01b-multi", panel == Panel.Multi)) despues = () => panel = Panel.Inicio;
             else if (hechas.Contains("01b-multi") && enFoto == 0) EmpezarSolo();
             return;
@@ -108,7 +113,8 @@ public partial class Juego
             if (ronda == 8 && !hechas.Contains("05-ciudad"))
             {
                 if (!enCiudad) { IrCiudad(); double antes = dinero; dinero = 1e9; int[] plano = { 1, 2, 0, 4, 3, 1, 5, 1, 2, 0 }; for (int i = 0; i < plano.Length; i++) Construir(i, plano[i]); dinero = antes; esperaDescanso = cuadro + 10; }
-                else if (cuadro > esperaDescanso && Una("05-ciudad", true)) despues = SalirCiudad;
+                else if (cuadro > esperaDescanso && Una("05-ciudad", true)) despues = () => { parcela = 12; panel = Panel.Construir; };
+                else if (cuadro > esperaDescanso + 12 && Una("05b-construir", panel == Panel.Construir)) despues = SalirCiudad;
                 return;
             }
             ComprarBot();

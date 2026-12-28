@@ -160,9 +160,10 @@ public partial class Juego
         if (!esInvitado) { Array.Clear(yo.cuenta, 0, 12); foreach (var c in yo.carga) yo.cuenta[Clase(c)]++; }
         direccion = Vector2.zero;
         yo.usando = false;
+        if (!prueba && !EnCortina && Input.GetKeyDown(KeyCode.Escape)) Escape();
+        if (!prueba) Atajos();
         if (!jugando) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; return; }
 
-        if (!prueba && Input.GetKeyDown(KeyCode.Escape)) Escape();
         // En la fabrica solo te mueves durante la ronda; en la ciudad, cuando no hay un menu abierto
         ActualizarObjetivo();
         if (prueba) { direccion = Bot(); return; }
@@ -170,7 +171,7 @@ public partial class Juego
         for (int i = 0; i < 3; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) CambiarHerramienta(i);
         if (!tactil && Input.mouseScrollDelta.y != 0 && panel == Panel.Ninguno) SiguienteHerramienta();
 
-        bool libre = panel == Panel.Ninguno;
+        bool libre = panel == Panel.Ninguno && !EnCortina;
         if (!tactil)
         {
             bool estaba = Cursor.lockState == CursorLockMode.Locked;
@@ -200,7 +201,7 @@ public partial class Juego
 
     void Escape()
     {
-        if (enCiudad) { if (panel == Panel.Construir) panel = Panel.Ninguno; else SalirCiudad(); }
+        if (enCiudad) { if (panel == Panel.Construir) panel = Panel.Ninguno; else Transicion("De vuelta a la fábrica", SalirCiudad); }
         else if (panel == Panel.Tienda) panel = fase == Victoria_ ? Panel.Victoria : Panel.Descanso;
         else if (panel == Panel.Ajustes) panel = volverAjustes;
         else if (panel == Panel.Multi) panel = Panel.Inicio;
@@ -327,45 +328,21 @@ public partial class Juego
 
     float Escala => Screen.height / 720f;
     float W => Screen.width / Escala;
-    Rect RPanel => new Rect(W / 2 - 480, 108, 960, 596);
-
     int NumHerramientas => 1 + (Tiene("asp") ? 1 : 0) + (Tiene("rayo") ? 1 : 0);
     Rect Ranura(int fila) => new Rect(W / 2 - NumHerramientas * 47 + fila * 94, 624, 86, 86);
 
     bool SobreInterfaz(Vector2 p)
     {
-        if (p.y < 100 && p.x > W - 250) return true;
+        if (p.y < 90 && p.x > W - 100) return true;
         for (int i = 0; i < NumHerramientas; i++) if (Ranura(i).Contains(p)) return true;
         return false;
     }
 
     // ---------- Pantalla ----------
-    GUIStyle sTexto, sBoton, sGrande, sCentro, sChico, sDinero, sCaja, sPrecio, sCampo;
-    Texture2D texRedonda, texCirculo;
     readonly Dictionary<int, Texture2D> iconos = new Dictionary<int, Texture2D>();
-    static readonly Color Tarjeta = new Color(0.09f, 0.1f, 0.17f, 0.86f), Dorado = new Color(1f, 0.76f, 0.18f), Verde = new Color(0.27f, 0.78f, 0.36f);
 
-    static Texture2D Forma(int n, float radio)
-    {
-        var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-        var px = new Color[n * n];
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                float dx = Mathf.Max(radio - x - 0.5f, x + 0.5f - (n - radio), 0), dy = Mathf.Max(radio - y - 0.5f, y + 0.5f - (n - radio), 0);
-                float d = radio - Mathf.Sqrt(dx * dx + dy * dy);
-                float g = d < 3.5f ? 1.25f : 0.92f + 0.08f * y / n; // borde mas claro y leve degradado
-                px[y * n + x] = new Color(g, g, g, Mathf.Clamp01(d));
-            }
-        t.SetPixels(px); t.Apply();
-        return t;
-    }
-
-    // Iconos: una foto de cada modelo 3D
     void CrearIconos()
     {
-        texRedonda = Forma(48, 16);
-        texCirculo = Forma(128, 64);
         for (int i = 0; i < 6; i++)
         {
             iconos[i * 2] = Icono(ModeloGelatina(ColorBicho[i], Vector3.zero), ColorBicho[i], new Vector3(0.2f, -0.8f, 0.6f));
@@ -388,6 +365,7 @@ public partial class Juego
         }
         CrearCiudad();
         iconos[105] = Icono(ModeloEdificio(1, 1), Color.cyan, new Vector3(0.5f, -0.4f, 1));
+        for (int i = 1; i <= 5; i++) iconos[105 + i] = Icono(ModeloEdificio(i, 1), Color.cyan, new Vector3(0.5f, -0.4f, 1));
         ciudadRaiz.gameObject.SetActive(false);
     }
 
@@ -410,13 +388,13 @@ public partial class Juego
         camara.transform.position = limites.center - camara.transform.forward * 4;
         camara.clearFlags = CameraClearFlags.SolidColor;
         camara.backgroundColor = new Color(0, 0, 0, 0);
-        var rt = RenderTexture.GetTemporary(128, 128, 24, RenderTextureFormat.ARGB32);
+        var rt = RenderTexture.GetTemporary(256, 256, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4);
         camara.targetTexture = rt;
         camara.Render();
         var antes = RenderTexture.active;
         RenderTexture.active = rt;
-        var foto = new Texture2D(128, 128, TextureFormat.RGBA32, false);
-        foto.ReadPixels(new Rect(0, 0, 128, 128), 0, 0);
+        var foto = new Texture2D(256, 256, TextureFormat.RGBA32, true);
+        foto.ReadPixels(new Rect(0, 0, 256, 256), 0, 0);
         foto.Apply();
         RenderTexture.active = antes;
         camara.targetTexture = null;
@@ -424,235 +402,6 @@ public partial class Juego
         DestroyImmediate(camara.gameObject);
         DestroyImmediate(modelo.gameObject);
         return foto;
-    }
-
-    void Estilos()
-    {
-        if (sTexto != null) return;
-        sTexto = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, wordWrap = false, padding = new RectOffset() };
-        sTexto.normal.textColor = Color.white;
-        sChico = new GUIStyle(sTexto) { fontSize = 16, fontStyle = FontStyle.Normal, wordWrap = true };
-        sDinero = new GUIStyle(sTexto) { fontSize = 36 };
-        sCentro = new GUIStyle(sTexto) { alignment = TextAnchor.MiddleCenter };
-        sGrande = new GUIStyle(sCentro) { fontSize = 44 };
-        sPrecio = new GUIStyle(sCentro) { fontSize = 19 };
-        sCaja = new GUIStyle { border = new RectOffset(18, 18, 18, 18) };
-        sCaja.normal.background = texRedonda;
-        sBoton = new GUIStyle(sCaja) { fontSize = 21, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-        sBoton.normal.textColor = Color.white;
-        sBoton.hover.background = sBoton.active.background = texRedonda;
-        sBoton.hover.textColor = new Color(1f, 0.95f, 0.7f);
-        sBoton.active.textColor = Dorado;
-        sCampo = new GUIStyle(GUI.skin.textField) { fontSize = 28, alignment = TextAnchor.MiddleCenter };
-    }
-
-    void Fondo(Rect r, Color c) { GUI.color = c; GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white; }
-
-    void Caja2D(Rect r, Color c)
-    {
-        GUI.color = c;
-        GUI.Box(r, GUIContent.none, sCaja);
-        GUI.color = Color.white;
-    }
-
-    bool Boton(Rect r, string texto, Color c)
-    {
-        var antes = GUI.backgroundColor;
-        GUI.backgroundColor = c;
-        bool b = GUI.Button(r, texto, sBoton);
-        GUI.backgroundColor = antes;
-        return b;
-    }
-
-    void Barra(Rect r, float k, Color c)
-    {
-        Caja2D(r, new Color(0, 0, 0, 0.6f));
-        if (k > 0.01f) Caja2D(new Rect(r.x + 2, r.y + 2, Mathf.Max(r.height, (r.width - 4) * Mathf.Clamp01(k)), r.height - 4), c);
-    }
-
-    void Circulo(Vector2 centro, float radio, Color c)
-    {
-        GUI.color = c;
-        GUI.DrawTexture(new Rect(centro.x - radio, centro.y - radio, radio * 2, radio * 2), texCirculo);
-        GUI.color = Color.white;
-    }
-
-    void Sombra(Rect r, string s, GUIStyle e, Color c)
-    {
-        var antes = e.normal.textColor;
-        e.normal.textColor = new Color(0, 0, 0, 0.85f);
-        GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), s, e);
-        e.normal.textColor = c;
-        GUI.Label(r, s, e);
-        e.normal.textColor = antes;
-    }
-
-    void Mundo(Vector3 p, string s, Color c)
-    {
-        var v = cam.WorldToScreenPoint(p);
-        if (v.z <= 0.3f || v.z > 30) return;
-        // No tapar el dinero, la mochila ni los botones
-        float x = v.x / Escala, y = 720 - v.y / Escala;
-        if (x < 340 && y < 250 || x > W - 340 && y < 100 || y < 90) return;
-        Sombra(new Rect(v.x / Escala - 250, 720 - v.y / Escala - 18, 500, 36), s, sCentro, c);
-    }
-
-    void Carteles()
-    {
-        foreach (var t in trits) if (Activa(t)) Mundo(t.pos + Vector3.up * 2.8f, "TRITURADORA" + (t.enCola > 0 ? " (" + t.enCola + ")" : ""), Color.white);
-        foreach (var h in huecos) if (Activo(h)) Mundo(h.pos + Vector3.up * 2.85f, "AGUJERO $", Color.white);
-        Mundo(PosChancho + Vector3.up * 3.1f, "DON CHANCHO quiere $" + Num(Cuota), new Color(1f, 0.85f, 0.4f));
-        foreach (var j in otros.Values) Mundo(j.avatar.position + Vector3.up * 2.15f, j.nombre, new Color(0.6f, 0.9f, 1f));
-        foreach (var b in bichos)
-        {
-            if (b.hp >= b.max) continue;
-            var v = cam.WorldToScreenPoint(b.t.position + Vector3.up * 1.6f);
-            if (v.z <= 0.3f || v.z > 14) continue;
-            v /= Escala;
-            Barra(new Rect(v.x - 38, 720 - v.y, 76, 12), (float)(b.hp / b.max), new Color(1f, 0.35f, 0.3f));
-        }
-        foreach (var t in carteles) Mundo(t.p, t.s, t.c);
-    }
-
-    void Marcador()
-    {
-        Caja2D(new Rect(12, 12, 290, 68), Tarjeta);
-        Circulo(new Vector2(48, 46), 24, Dorado);
-        Circulo(new Vector2(48, 46), 17, new Color(1f, 0.88f, 0.4f));
-        Sombra(new Rect(30, 30, 36, 32), "$", sCentro, new Color(0.55f, 0.35f, 0f));
-        Sombra(new Rect(84, 24, 210, 46), Num(dinero), sDinero, new Color(0.6f, 1f, 0.55f));
-        if (fase != Jugando_) return;
-        var cuota = new Rect(W / 2 - 180, 12, 360, 34);
-        Barra(cuota, (float)(vendido / Cuota), vendido >= Cuota ? Verde : Dorado);
-        Sombra(cuota, (vendido >= Cuota ? "¡CUOTA LOGRADA!  " : "Vendido $") + Num(vendido) + " / $" + Num(Cuota), sPrecio, Color.white);
-        int seg = Mathf.Max(0, Mathf.CeilToInt(resta));
-        Sombra(new Rect(W / 2 - 200, 48, 400, 34), "RONDA " + ronda + (ronda <= RondaFinal ? "/" + RondaFinal : "") + "   " + seg / 60 + ":" + (seg % 60).ToString("00"), sCentro, seg <= 20 && vendido < Cuota ? new Color(1f, 0.4f, 0.35f) : Color.white);
-        if (red != null) Sombra(new Rect(W / 2 - 200, 80, 400, 28), "Sala " + red.Codigo + "  ·  " + Jugadores + " jugador" + (Jugadores > 1 ? "es" : ""), sPrecio, new Color(0.6f, 0.9f, 1f));
-        if (panel == Panel.Ninguno && Boton(new Rect(W - 230, 12, 218, 62), tactil ? "PAUSA" : "PAUSA [Esc]", new Color(0.3f, 0.32f, 0.42f))) panel = Panel.Menu;
-
-        // Mochila: que llevas y cuanto
-        int total = Llevo(false) + Llevo(true);
-        int tipos = 0; for (int i = 0; i < 12; i++) if (yo.cuenta[i] > 0) tipos++;
-        bool llena = total >= Capacidad;
-        Caja2D(new Rect(12, 88, 290, 58 + 68 * ((tipos + 3) / 4)), Tarjeta);
-        Sombra(new Rect(28, 98, 260, 26), (llena ? "¡LLENA!  " : "Mochila  ") + total + "/" + Capacidad, sTexto, llena ? new Color(1f, 0.5f, 0.3f) : Color.white);
-        Barra(new Rect(28, 128, 258, 12), total / (float)Capacidad, llena ? new Color(1f, 0.45f, 0.25f) : new Color(0.3f, 0.75f, 1f));
-        int n = 0;
-        for (int i = 0; i < 12; i++)
-        {
-            if (yo.cuenta[i] == 0) continue;
-            var r = new Rect(24 + (n % 4) * 67, 148 + (n / 4) * 68, 62, 62);
-            Caja2D(r, new Color(0.25f, 0.28f, 0.42f, 0.95f));
-            GUI.DrawTexture(new Rect(r.x + 5, r.y + 2, 52, 52), iconos[i]);
-            Sombra(new Rect(r.x, r.y + 38, r.width - 5, 22), yo.cuenta[i].ToString(), new GUIStyle(sPrecio) { alignment = TextAnchor.MiddleRight }, Color.white);
-            n++;
-        }
-    }
-
-    static readonly string[] NombreArma = { "Mazo", "Aspiradora", "Rayo" };
-
-    void Juego2D()
-    {
-        // Barra de herramientas
-        int fila = 0;
-        for (int i = 0; i < 3; i++)
-        {
-            if (!DisponibleH(i)) continue;
-            var r = Ranura(fila++);
-            bool sel = i == yo.herramienta;
-            if (sel) Caja2D(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), Dorado);
-            if (GUI.Button(r, GUIContent.none, GUIStyle.none)) CambiarHerramienta(i);
-            Caja2D(r, sel ? new Color(0.22f, 0.25f, 0.4f, 0.98f) : Tarjeta);
-            GUI.DrawTexture(new Rect(r.x + 9, r.y + 4, 68, 68), iconos[100 + i]);
-            Sombra(new Rect(r.x, r.y + 64, r.width, 20), NombreArma[i], new GUIStyle(sPrecio) { fontSize = 14 }, Color.white);
-            if (!tactil) Sombra(new Rect(r.x + 8, r.y + 4, 20, 22), (i + 1).ToString(), sPrecio, Dorado);
-        }
-
-        if (tactil) ControlesTactiles(true);
-        // Mira y accion de la E
-        Circulo(new Vector2(W / 2, 360), 5, new Color(0, 0, 0, 0.5f));
-        Circulo(new Vector2(W / 2, 360), 3, objTipo > 0 ? Dorado : Color.white);
-        if (objTexto != "")
-        {
-            var r = new Rect(W / 2 - 200, 390, 400, 46);
-            Caja2D(r, Tarjeta);
-            if (!tactil && objTipo > 0)
-            {
-                Caja2D(new Rect(r.x + 8, r.y + 7, 32, 32), Color.white);
-                Sombra(new Rect(r.x + 8, r.y + 7, 32, 32), "E", sCentro, Dorado);
-            }
-            Sombra(r, objTexto, sCentro, objTipo > 0 ? Color.white : new Color(1f, 0.55f, 0.35f));
-        }
-        Sombra(new Rect(0, tactil ? 108 : 588, W, 30), Pista(), sPrecio, new Color(1, 1, 1, 0.9f));
-        if (Time.time < avisoHasta) Sombra(new Rect(0, 140, W, 50), aviso, sCentro, Dorado);
-    }
-
-    void ControlesTactiles(bool conGolpe)
-    {
-        if (conGolpe)
-        {
-        var g = new Vector2(W + BotonGolpe.x, BotonGolpe.y);
-        Circulo(g, 80, new Color(1, 1, 1, 0.35f));
-        Circulo(g, 72, dedoGolpe >= 0 ? Dorado : new Color(0.85f, 0.28f, 0.25f, 0.9f));
-        Sombra(new Rect(g.x - 80, g.y - 16, 160, 32), yo.herramienta == 0 ? "GOLPEAR" : yo.herramienta == 1 ? "ASPIRAR" : "DISPARAR", sCentro, Color.white);
-        }
-        var e = new Vector2(W + BotonE.x, BotonE.y);
-        Circulo(e, 66, new Color(1, 1, 1, 0.35f));
-        Circulo(e, 59, objTipo > 0 ? new Color(0.2f, 0.65f, 0.35f, 0.95f) : new Color(0.3f, 0.32f, 0.42f, 0.8f));
-        Sombra(new Rect(e.x - 66, e.y - 16, 132, 32), objBoton, sPrecio, Color.white);
-        if (dedo >= 0)
-        {
-            var a = new Vector2(joyOrigen.x / Escala, 720 - joyOrigen.y / Escala);
-            Circulo(a, 74, new Color(1, 1, 1, 0.18f));
-            Circulo(a + new Vector2(direccion.x, -direccion.y) * 70, 32, new Color(1, 1, 1, 0.65f));
-        }
-        }
-
-    string Pista()
-    {
-        bool llena = Llevo(false) + Llevo(true) >= Capacidad;
-        if (llena && Llevo(false) > 0) return "Mochila llena: lleva las gelatinas a una TRITURADORA";
-        if (Llevo(true) > 0) return "Vende los cubos en el AGUJERO " + (tactil ? "(botón VENDER)" : "(mantén E)");
-        if (Llevo(false) > 0) return "Lleva las gelatinas a la TRITURADORA " + (tactil ? "" : "(mantén E)");
-        foreach (var t in trits) if (t.bandeja.Count > 0 && !Tiene("cinta")) return "Recoge los cubos de la bandeja";
-        if (suelo.Count > 0) return tactil ? "Mira una gelatina del suelo y pulsa AGARRAR" : "Mira una gelatina del suelo y pulsa E";
-        return tactil ? "Acércate a una gelatina y pulsa GOLPEAR" : "Acércate a una gelatina y haz clic";
-    }
-
-    void Tienda()
-    {
-        var r = RPanel;
-        Caja2D(r, new Color(0.08f, 0.09f, 0.15f, 0.98f));
-        var visibles = new List<string[]>();
-        foreach (var c in Categorias) if (c[2] == "" || Tiene(c[2])) visibles.Add(c);
-        if (visibles.FindIndex(c => c[0] == categoria) < 0) categoria = "comprar";
-        float paso_ = Mathf.Min(56, (r.height - 16) / visibles.Count), y = r.y + 10;
-        foreach (var c in visibles)
-        {
-            if (Boton(new Rect(r.x + 10, y, 186, paso_ - 5), c[1], c[0] == categoria ? new Color(0.85f, 0.55f, 0.08f) : new Color(0.24f, 0.27f, 0.4f))) categoria = c[0];
-            y += paso_;
-        }
-        if (Boton(new Rect(r.xMax - 64, r.y + 10, 52, 44), "X", new Color(0.75f, 0.22f, 0.22f))) panel = fase == Victoria_ ? Panel.Victoria : Panel.Descanso;
-        Sombra(new Rect(r.x + 214, r.y + 18, 620, 32), categoria == "comprar" ? "Herramientas, máquinas y ampliaciones" : "Mejoras: " + visibles.Find(c => c[0] == categoria)[1], sTexto, Dorado);
-
-        var lista = mejoras.FindAll(u => u.cat == categoria && !(u.cat == "comprar" && u.nivel >= u.max));
-        if (lista.Count == 0) Sombra(new Rect(r.x + 214, r.y + 130, 730, 40), "¡Ya compraste todo!", sCentro, Color.white);
-        for (int i = 0; i < lista.Count; i++)
-        {
-            var u = lista[i];
-            var f = new Rect(r.x + 208 + (i % 2) * 372, r.y + 62 + (i / 2) * 106, 366, 100);
-            Caja2D(f, new Color(0.19f, 0.21f, 0.33f, 0.95f));
-            int icono = u.id == "asp" ? 101 : u.id == "rayo" ? 102 : u.id == "robot" ? 103 : u.id == "cazador" ? 104 : -1;
-            float x = f.x + 14;
-            if (icono >= 0) { GUI.DrawTexture(new Rect(f.x + 6, f.y + 40, 54, 54), iconos[icono]); x += 48; }
-            string nivel = u.cat != "comprar" ? "  " + u.nivel + "/" + u.max : u.max > 1 ? "  " + (u.nivel + 1) + "/" + u.max : "";
-            Sombra(new Rect(f.x + 14, f.y + 10, 340, 28), u.nombre + nivel, new GUIStyle(sTexto) { fontSize = 20 }, Color.white);
-            GUI.Label(new Rect(x, f.y + 42, f.xMax - 126 - x, 54), u.desc, sChico);
-            bool tope = u.nivel >= u.max, cerrada = u.sala > nivelSala, pronto = !tope && ronda < Desbloqueo(u), alcanza = !tope && !cerrada && !pronto && dinero >= u.Coste;
-            var boton = new Rect(f.xMax - 118, f.y + 40, 108, 50);
-            string etiqueta = tope ? "MÁXIMO" : cerrada ? "Amplía " + u.sala : pronto ? "Ronda " + Desbloqueo(u) : "$" + Num(u.Coste);
-            if (Boton(boton, etiqueta, alcanza ? Verde : new Color(0.34f, 0.35f, 0.44f)) && alcanza) PedirCompra(u);
-        }
     }
 
     // ---------- Guardado ----------

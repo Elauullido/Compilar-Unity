@@ -13,6 +13,7 @@ public static class BuildScript
         if (File.Exists(ruta)) return;
         var m = new Material(Shader.Find("Standard"));
         if (ajustar != null) ajustar(m);
+        m.enableInstancing = true;
         AssetDatabase.CreateAsset(m, ruta);
     }
 

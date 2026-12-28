@@ -110,12 +110,13 @@ public partial class Juego : MonoBehaviour
         CargarMejoras();
         yo.nombre = PlayerPrefs.GetString("nombre", "Jugador" + UnityEngine.Random.Range(100, 1000));
         PrepararPrueba();
-        CrearSonidos();
-        Cargar();
-        CrearMundo();
-        CargarAjustes();
-        CrearIconos();
-        EmpezarPrueba();
+        CrearEstilo();
+        // La camara primero, para que la pantalla de carga tenga donde dibujarse
+        cam = new GameObject("Camara").AddComponent<Camera>();
+        cam.gameObject.AddComponent<AudioListener>();
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = Color.black;
+        StartCoroutine(Arrancar());
     }
 
     void CrearMundo()
@@ -123,12 +124,7 @@ public partial class Juego : MonoBehaviour
         var esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         mallaBola = esfera.GetComponent<MeshFilter>().sharedMesh;
         Destroy(esfera);
-        CrearTexturas();
 
-        cam = new GameObject("Camara").AddComponent<Camera>();
-        cam.gameObject.AddComponent<AudioListener>();
-        cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = Color.black;
         cam.fieldOfView = 68;
         cam.nearClipPlane = 0.05f;
         var luz = new GameObject("Sol").AddComponent<Light>();
@@ -142,9 +138,6 @@ public partial class Juego : MonoBehaviour
         RenderSettings.ambientSkyColor = new Color(0.55f, 0.56f, 0.62f);
         RenderSettings.ambientEquatorColor = new Color(0.46f, 0.43f, 0.42f);
         RenderSettings.ambientGroundColor = new Color(0.28f, 0.25f, 0.24f);
-        QualitySettings.shadowDistance = 35;
-        QualitySettings.pixelLightCount = tactil ? 3 : 6;
-        QualitySettings.antiAliasing = tactil ? 0 : 2;
 
         ModeloTienda();
         ModeloChancho();
@@ -202,8 +195,11 @@ public partial class Juego : MonoBehaviour
     // ---------- Bucle ----------
     void Update()
     {
+        if (!listo) return;
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
         if (dt <= 0) return;
+        AvanzarCortina();
+        if (muerto) return;
         Recibir();
         if (muerto) return;
         LeerControles(dt);
@@ -225,6 +221,7 @@ public partial class Juego : MonoBehaviour
             Enviar();
         }
         AnimarCiudad();
+        AnimarEscaparate();
         AnimarBichos(dt);
         AnimarMano(dt);
         AnimarFabrica(dt);
@@ -266,10 +263,10 @@ public partial class Juego : MonoBehaviour
         mano.gameObject.SetActive(jugando && !enCiudad && fase == Jugando_);
         if (!jugando)
         {
-            // En el menu la camara pasea por la fabrica
-            float a = Time.unscaledTime * 0.07f;
-            cam.transform.position = new Vector3(Mathf.Sin(a) * 5, 3.4f, 9 + Mathf.Cos(a) * 6);
-            cam.transform.LookAt(new Vector3(0, 0.8f, 9));
+            // En el menu la camara mira el escaparate, que queda a la derecha
+            float a = Time.unscaledTime * 0.25f;
+            cam.transform.position = new Vector3(-0.3f + Mathf.Sin(a) * 0.35f, 2.05f + Mathf.Sin(a * 0.7f) * 0.1f, 7.4f);
+            cam.transform.LookAt(new Vector3(-1.25f, 0.85f, 11.6f));
             return;
         }
         temblor = Mathf.Max(0, temblor - dt * 0.8f);

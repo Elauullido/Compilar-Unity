@@ -86,7 +86,8 @@ public partial class Juego
             yo.pos = new Vector3(UnityEngine.Random.Range(-1f, 1f), 0, 2.2f);
             yo.giro = 0;
             giroX = 12;
-            Avisar("¡Ronda " + ronda + "! Vende $" + Num(Cuota));
+            rondaDesde = Time.unscaledTime;
+            avisoHasta = 0;
         }
         else if (f == Sala_) panel = Panel.Sala;
         else if (f == Descanso_) { panel = Panel.Descanso; Sonar(sExito, 0.8f, 1); }

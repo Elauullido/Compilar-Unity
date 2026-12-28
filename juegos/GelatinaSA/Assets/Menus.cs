@@ -1,35 +1,85 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
-// Menu principal, sala, descanso entre rondas, pausa, ajustes y pantalla de juego
+// Menu principal, sala, descanso entre rondas, pausa, ajustes y ciudad
 public partial class Juego
 {
     Panel volverAjustes;
-    bool confirmarNueva, invertirY, sombras = true;
-    float volumen = 1;
+    bool confirmarNueva, invertirY, pantallaCompleta = true, vsync = true, verFps;
+    float volumen = 1, campoVision = 68, fps = 60;
+    int calidad = 2, limiteFps = 144;
+    GUIStyle sCampo;
+    static readonly string[] NombreCalidad = { "Baja", "Media", "Alta" };
+    static readonly int[] Limites = { 30, 60, 120, 144, 240, 0 };
 
-    static readonly Color Azul = new Color(0.12f, 0.45f, 0.75f), Gris = new Color(0.27f, 0.3f, 0.43f), Rojo = new Color(0.75f, 0.22f, 0.22f), Morado = new Color(0.55f, 0.3f, 0.75f), Naranja = new Color(0.85f, 0.52f, 0.08f);
-
+    // ---------- Ajustes guardados ----------
     void CargarAjustes()
     {
+        bool movil = Application.isMobilePlatform;
         sens = PlayerPrefs.GetFloat("sens", 2);
         volumen = PlayerPrefs.GetFloat("volumen", 1);
+        campoVision = PlayerPrefs.GetFloat("fov", 68);
         invertirY = PlayerPrefs.GetInt("invertirY", 0) == 1;
-        sombras = PlayerPrefs.GetInt("sombras", Application.isMobilePlatform ? 0 : 1) == 1;
+        calidad = PlayerPrefs.GetInt("calidad", movil ? 0 : 2);
+        vsync = PlayerPrefs.GetInt("vsync", movil ? 0 : 1) == 1;
+        limiteFps = PlayerPrefs.GetInt("limiteFps", movil ? 60 : 144);
+        verFps = PlayerPrefs.GetInt("verFps", 0) == 1;
+        pantallaCompleta = Screen.fullScreen;
         AplicarAjustes();
     }
 
     void AplicarAjustes()
     {
         AudioListener.volume = volumen;
-        QualitySettings.shadows = sombras ? ShadowQuality.All : ShadowQuality.Disable;
+        if (cam != null) cam.fieldOfView = campoVision;
+        QualitySettings.shadows = calidad == 0 ? ShadowQuality.Disable : calidad == 1 ? ShadowQuality.HardOnly : ShadowQuality.All;
+        QualitySettings.shadowDistance = calidad == 2 ? 45 : 28;
+        QualitySettings.antiAliasing = calidad == 0 ? 0 : calidad == 1 ? 2 : 4;
+        QualitySettings.pixelLightCount = calidad == 0 ? 2 : calidad == 1 ? 4 : 8;
+        QualitySettings.anisotropicFiltering = calidad == 0 ? AnisotropicFiltering.Disable : AnisotropicFiltering.Enable;
+        QualitySettings.vSyncCount = vsync ? 1 : 0;
+        Application.targetFrameRate = vsync && !Application.isMobilePlatform || limiteFps == 0 ? -1 : limiteFps;
     }
 
+    void GuardarAjustes()
+    {
+        PlayerPrefs.SetFloat("sens", sens);
+        PlayerPrefs.SetFloat("volumen", volumen);
+        PlayerPrefs.SetFloat("fov", campoVision);
+        PlayerPrefs.SetInt("invertirY", invertirY ? 1 : 0);
+        PlayerPrefs.SetInt("calidad", calidad);
+        PlayerPrefs.SetInt("vsync", vsync ? 1 : 0);
+        PlayerPrefs.SetInt("limiteFps", limiteFps);
+        PlayerPrefs.SetInt("verFps", verFps ? 1 : 0);
+        AplicarAjustes();
+    }
+
+    // ---------- Reparto ----------
     void OnGUI()
     {
-        if (cam == null || muerto || texRedonda == null) return;
-        Estilos();
+        if (muerto || tRedondo == null) return;
         GUI.matrix = Matrix4x4.Scale(new Vector3(Escala, Escala, 1));
+        if (!listo) { PantallaCarga(); return; }
+        if (sCampo == null)
+        {
+            sCampo = new GUIStyle { font = fTitulo, fontSize = 30, alignment = TextAnchor.MiddleCenter };
+            sCampo.normal.textColor = sCampo.focused.textColor = sCampo.hover.textColor = Crema;
+        }
+        GUI.skin.settings.cursorColor = Crema;
+        GUI.enabled = !EnCortina;
+        Pantalla();
+        GUI.enabled = true;
+        DibujarCortina();
+        if (verFps)
+        {
+            if (Event.current.type == EventType.Repaint) fps = Mathf.Lerp(fps, 1 / Mathf.Max(0.001f, Time.unscaledDeltaTime), 0.05f);
+            Texto(new Rect(W - 130, 692, 118, 24), Mathf.RoundToInt(fps) + " FPS", 16, Crema, TextAnchor.MiddleRight);
+        }
+    }
+
+    void Pantalla()
+    {
         switch (panel)
         {
             case Panel.Inicio: MenuPrincipal(); return;
@@ -38,102 +88,165 @@ public partial class Juego
             case Panel.Sala: Lobby(); return;
         }
         if (enCiudad) { PantallaCiudad(); return; }
-        if (panel == Panel.Ninguno) Carteles();
-        Marcador();
-        if (panel == Panel.Ninguno) Juego2D();
+        if (panel == Panel.Ninguno) { Carteles(); Marcador(); Juego2D(); }
         if (panel == Panel.Descanso) Descanso();
         if (panel == Panel.Tienda) Tienda();
-        if (panel == Panel.Menu) MenuPausa();
+        if (panel == Panel.Menu) { Marcador(); MenuPausa(); }
         if (panel == Panel.Derrota) Derrota();
         if (panel == Panel.Victoria) Victoria();
     }
 
-    void Titulo(float y)
+    void Velo(float a) => Fondo(new Rect(0, 0, W, 720), Alfa(Tinta, a));
+
+    void Logo(Rect r, int talla)
     {
-        var verde = new Color(0.55f, 1f, 0.5f);
-        var e = new GUIStyle(sGrande) { fontSize = 76 };
-        Sombra(new Rect(0, y, W, 90), "GELATINA S.A.", e, verde);
-        float bote = Mathf.Sin(Time.unscaledTime * 3) * 8;
-        GUI.DrawTexture(new Rect(W / 2 - 370, y - 4 + bote, 90, 90), iconos[0]);
-        GUI.DrawTexture(new Rect(W / 2 + 280, y - 4 - bote, 90, 90), iconos[2]);
+        var l = new Rect(r.x, r.y, r.width, talla * 1.15f);
+        // Gotas que chorrean bajo las letras
+        float[] donde = { 0.2f, 0.37f, 0.68f, 0.81f };
+        for (int i = 0; i < donde.Length; i++)
+        {
+            float largo = talla * (0.22f + 0.1f * (i % 3)) + Mathf.Sin(Time.realtimeSinceStartup * 1.7f + i * 2) * 5, x = l.x + l.width * donde[i], y = l.yMax - talla * 0.3f;
+            Redondo(new Rect(x - 10, y - 4, 20, largo + 4), Tinta, 10);
+            Redondo(new Rect(x - 6, y - 4, 12, largo), Oscurecer(Lima, 0.15f), 6);
+        }
+        Texto(new Rect(l.x, l.y + 6, l.width, l.height), "GELATINA", talla, Oscurecer(Lima, 0.3f), TextAnchor.MiddleCenter, true, talla * 0.085f);
+        Texto(l, "GELATINA", talla, Lima, TextAnchor.MiddleCenter, true);
+        // Mitad de arriba mas clara: brillo de gelatina
+        GUI.BeginGroup(new Rect(l.x, l.y, l.width, l.height * 0.48f));
+        Texto(new Rect(0, 0, l.width, l.height), "GELATINA", talla, Claro(Lima, 0.45f), TextAnchor.MiddleCenter, true);
+        GUI.EndGroup();
+        var s = new Rect(r.center.x - talla * 0.8f, l.yMax - talla * 0.06f, talla * 1.6f, talla * 0.58f);
+        Carta(s, Rosa, 14);
+        Titular(s, "S. A.", Mathf.RoundToInt(talla * 0.38f), Crema);
     }
 
     // ---------- Menu principal ----------
+    Transform escaparate;
+
+    void CrearEscaparate()
+    {
+        escaparate = Grupo("Escaparate", Vector3.zero);
+        var puestos = new[] { new Vector4(0.9f, 12.3f, 1.9f, -1), new Vector4(-0.3f, 11.1f, 1f, 0), new Vector4(2.1f, 11.3f, 1.1f, 1), new Vector4(2.3f, 13.4f, 1.25f, 2), new Vector4(-0.7f, 13.6f, 1.3f, 3) };
+        foreach (var p in puestos)
+        {
+            var g = Grupo("Muestra", new Vector3(p.x, 0, p.y), escaparate);
+            g.localScale = Vector3.one * p.z;
+            g.rotation = Quaternion.LookRotation(g.position - new Vector3(-0.3f, 0, 7.4f));
+            ModeloBicho(p.w < 0 ? 0 : (int)p.w, p.w < 0, g);
+        }
+    }
+
+    void AnimarEscaparate()
+    {
+        if (escaparate == null) return;
+        if (escaparate.gameObject.activeSelf == jugando) escaparate.gameObject.SetActive(!jugando);
+        if (jugando) return;
+        for (int i = 0; i < escaparate.childCount; i++)
+        {
+            var c = escaparate.GetChild(i).GetChild(0);
+            float h = Mathf.Max(0, Mathf.Sin(Time.unscaledTime * 2.6f + i * 1.9f));
+            c.localPosition = new Vector3(0, h * 0.3f, 0);
+            float k = h > 0 ? -h * 0.1f : Mathf.Sin(Time.unscaledTime * 9 + i) * 0.03f;
+            c.localScale = new Vector3(1 + k, 1 - k, 1 + k);
+        }
+    }
+
     void MenuPrincipal()
     {
-        Fondo(new Rect(0, 0, W, 720), new Color(0.02f, 0.02f, 0.06f, 0.45f));
-        Titulo(46);
-        Sombra(new Rect(0, 140, W, 30), "Aplasta, tritura, vende y sobrevive " + RondaFinal + " rondas", sCentro, Color.white);
-        float x = W / 2 - 220, y = 200;
+        Imagen(new Rect(0, 0, Mathf.Min(W, 820), 720), tLado, Alfa(Tinta, 0.96f));
+        Imagen(new Rect(0, 520, W, 200), tDegradado, new Color(0.09f, 0.06f, 0.17f, 0));
+        Logo(new Rect(30, 34, 500, 200), 100);
+        float x = 80, y = 248, ancho = 400;
         bool hayPartida = ronda > 1;
-        if (Boton(new Rect(x, y, 440, 74), hayPartida ? "CONTINUAR  (ronda " + ronda + ")" : "JUGAR", Verde)) EmpezarSolo();
+        if (Boton(new Rect(x, y, ancho, 76), hayPartida ? "CONTINUAR · Ronda " + ronda : "JUGAR", Lima, (int)Ico.Jugar)) JugarDesdeMenu();
         y += 88;
         if (hayPartida)
         {
-            if (Boton(new Rect(x, y, 440, 62), confirmarNueva ? "¿Seguro? Se pierden las rondas" : "NUEVA PARTIDA", confirmarNueva ? Rojo : Naranja))
+            if (Boton(new Rect(x, y, ancho, 60), confirmarNueva ? "¿Seguro? Se pierde" : "NUEVA PARTIDA", confirmarNueva ? Rojo : Naranja, (int)Ico.Girar))
             {
-                if (confirmarNueva) { ReiniciarRondas(); EmpezarSolo(); } else confirmarNueva = true;
+                if (confirmarNueva) Transicion("Nueva partida", () => { ReiniciarRondas(); EmpezarSolo(); }); else confirmarNueva = true;
             }
-            y += 76;
+            y += 72;
         }
-        if (Boton(new Rect(x, y, 440, 74), "MULTIJUGADOR ONLINE", Azul)) { panel = Panel.Multi; estadoRed = ""; }
-        y += 88;
-        if (Boton(new Rect(x, y, 440, 62), "AJUSTES", Gris)) { volverAjustes = Panel.Inicio; panel = Panel.Ajustes; }
-        y += 76;
-        if (!tactil && Boton(new Rect(x, y, 440, 62), "SALIR DEL JUEGO", Rojo)) Application.Quit();
-        Sombra(new Rect(20, 680, 500, 30), "Mejor ronda: " + mejorRonda, sTexto, Dorado);
-        if (estadoRed != "") Sombra(new Rect(0, 660, W, 36), estadoRed, sCentro, new Color(1f, 0.55f, 0.4f));
+        if (Boton(new Rect(x, y, ancho, 66), "JUGAR ONLINE", Cielo, (int)Ico.Mundo)) { panel = Panel.Multi; estadoRed = ""; }
+        y += 78;
+        if (Boton(new Rect(x, y, ancho, 60), "AJUSTES", Morado, (int)Ico.Engranaje)) { volverAjustes = Panel.Inicio; panel = Panel.Ajustes; }
+        y += 72;
+        if (!tactil && Boton(new Rect(x, y, ancho, 60), "SALIR", Rojo, (int)Ico.Puerta)) Application.Quit();
+
+        var m = new Rect(W - 236, 20, 216, 54);
+        Carta(m, Noche, 18);
+        Texto(m, "Mejor ronda: " + mejorRonda, 20, Dorado, TextAnchor.MiddleCenter, true);
+        Texto(new Rect(W - 620, 668, 596, 30), "Aplasta, tritura, vende y sobrevive " + RondaFinal + " rondas", 22, Crema, TextAnchor.MiddleRight, true, 2);
+        if (!tactil) { float w = Tecla(x, 672, "Enter"); Texto(new Rect(x + w + 8, 672, 100, 30), "jugar", 16, Apagado, TextAnchor.MiddleLeft); }
+        if (estadoRed != "") Texto(new Rect(0, 640, W, 30), estadoRed, 20, Rosa);
+    }
+
+    void JugarDesdeMenu() => Transicion(ronda > 1 ? "Volviendo a la fábrica" : "Ronda 1", EmpezarSolo);
+
+    void Campo(Rect r, ref string s, int largo)
+    {
+        Redondo(r, Tinta, 16);
+        Redondo(new Rect(r.x + 3, r.y + 3, r.width - 6, r.height - 6), Hex(0x3b2f5e), 13);
+        s = GUI.TextField(r, s, largo, sCampo);
     }
 
     void MenuMulti()
     {
-        Fondo(new Rect(0, 0, W, 720), new Color(0.02f, 0.02f, 0.06f, 0.55f));
-        Sombra(new Rect(0, 40, W, 60), "MULTIJUGADOR ONLINE", sGrande, new Color(0.6f, 0.9f, 1f));
-        Sombra(new Rect(0, 108, W, 30), "Hasta 4 jugadores, por internet", sCentro, Color.white);
-        Sombra(new Rect(0, 160, W, 28), "Tu nombre", sPrecio, Color.white);
-        yo.nombre = Limpio(GUI.TextField(new Rect(W / 2 - 160, 192, 320, 50), yo.nombre, 12, sCampo));
+        Velo(0.72f);
+        Cintillo(W / 2, 34, 500, "JUGAR ONLINE", Cielo);
+        Texto(new Rect(0, 124, W, 30), "Hasta 4 jugadores por internet, con un código de sala", 20, Apagado);
+        Texto(new Rect(0, 164, W, 28), "TU NOMBRE", 20, Crema, TextAnchor.MiddleCenter, true);
+        var nombre = yo.nombre;
+        Campo(new Rect(W / 2 - 170, 196, 340, 52), ref nombre, 12);
+        yo.nombre = Limpio(nombre);
 
-        var a = new Rect(W / 2 - 420, 280, 400, 260);
-        Caja2D(a, Tarjeta);
-        Sombra(new Rect(a.x, a.y + 20, a.width, 36), "Crear sala", sCentro, Dorado);
-        Sombra(new Rect(a.x, a.y + 76, a.width, 30), "Sigues tu partida (ronda " + ronda + ")", sPrecio, Color.white);
-        Sombra(new Rect(a.x, a.y + 106, a.width, 30), "e invitas con un código", sPrecio, Color.white);
-        if (Boton(new Rect(a.x + 40, a.y + 160, 320, 72), "CREAR", Azul) && yo.nombre != "" && Conectar(true, "")) EmpezarSala();
+        var a = new Rect(W / 2 - 430, 278, 410, 280);
+        Carta(a, Noche);
+        Titular(new Rect(a.x, a.y + 20, a.width, 44), "Crear sala", 34, Dorado);
+        Texto(new Rect(a.x + 30, a.y + 76, a.width - 60, 80), "Sigues tu partida (ronda " + ronda + ") e invitas a tus amigos con un código.", 19, Crema, TextAnchor.MiddleCenter, false, 0, true);
+        if (Boton(new Rect(a.x + 40, a.y + 178, a.width - 80, 72), "CREAR", Lima, (int)Ico.Jugar) && yo.nombre != "" && Conectar(true, "")) Transicion("Abriendo la sala", EmpezarSala);
 
-        var b = new Rect(W / 2 + 20, 280, 400, 260);
-        Caja2D(b, Tarjeta);
-        Sombra(new Rect(b.x, b.y + 20, b.width, 36), "Unirse a un amigo", sCentro, Dorado);
-        Sombra(new Rect(b.x, b.y + 62, b.width, 26), "Código de su sala", sPrecio, Color.white);
-        codigo = GUI.TextField(new Rect(b.x + 80, b.y + 96, 240, 50), codigo, 6, sCampo).ToUpperInvariant();
-        if (Boton(new Rect(b.x + 40, b.y + 160, 320, 72), "UNIRSE", codigo.Length == 6 ? Morado : Gris) && codigo.Length == 6 && yo.nombre != "" && Conectar(false, codigo)) EmpezarSala();
+        var b = new Rect(W / 2 + 20, 278, 410, 280);
+        Carta(b, Noche);
+        Titular(new Rect(b.x, b.y + 20, b.width, 44), "Unirse", 34, Rosa);
+        Texto(new Rect(b.x, b.y + 68, b.width, 26), "Escribe el código de la sala", 18, Apagado);
+        Campo(new Rect(b.x + 80, b.y + 102, b.width - 160, 56), ref codigo, 6);
+        codigo = codigo.ToUpperInvariant();
+        if (Boton(new Rect(b.x + 40, b.y + 178, b.width - 80, 72), "UNIRSE", Rosa, (int)Ico.Flecha, codigo.Length == 6) && yo.nombre != "" && Conectar(false, codigo)) Transicion("Entrando a la sala", EmpezarSala);
 
-        Sombra(new Rect(0, 560, W, 36), estadoRed, sCentro, new Color(1f, 0.55f, 0.4f));
-        if (Boton(new Rect(W / 2 - 140, 620, 280, 62), "VOLVER", Gris)) panel = Panel.Inicio;
+        Texto(new Rect(0, 574, W, 30), estadoRed, 20, Rosa);
+        if (Boton(new Rect(W / 2 - 130, 622, 260, 62), "VOLVER", Gris, (int)Ico.Atras)) panel = Panel.Inicio;
     }
 
     void Lobby()
     {
-        Fondo(new Rect(0, 0, W, 720), new Color(0.02f, 0.02f, 0.06f, 0.55f));
-        var r = new Rect(W / 2 - 300, 60, 600, 600);
-        Caja2D(r, Tarjeta);
-        Sombra(new Rect(r.x, r.y + 20, r.width, 40), "SALA", sCentro, Color.white);
-        Sombra(new Rect(r.x, r.y + 66, r.width, 70), red != null ? red.Codigo : "", new GUIStyle(sGrande) { fontSize = 66 }, Dorado);
-        if (red != null && Boton(new Rect(r.x + 180, r.y + 148, 240, 50), "Copiar código", Azul)) GUIUtility.systemCopyBuffer = red.Codigo;
-        float y = r.y + 220;
-        Sombra(new Rect(r.x, y, r.width, 30), "Jugadores", sCentro, Color.white);
-        y += 40;
-        Fila(ref y, yo.nombre + " (tú)", r);
-        foreach (var j in otros.Values) Fila(ref y, j.nombre, r);
-        if (esInvitado) Sombra(new Rect(r.x, r.yMax - 160, r.width, 40), "Esperando a que el anfitrión empiece...", sCentro, Color.white);
-        else if (Boton(new Rect(r.x + 120, r.yMax - 170, 360, 72), "EMPEZAR", Verde)) { if (ronda > 1) EntrarFase(Descanso_); else EmpezarRonda(); }
-        if (Boton(new Rect(r.x + 180, r.yMax - 78, 240, 56), "Salir de la sala", Rojo)) Salir("");
-    }
-
-    void Fila(ref float y, string nombre, Rect r)
-    {
-        Caja2D(new Rect(r.x + 120, y, 360, 38), Gris);
-        Sombra(new Rect(r.x + 120, y, 360, 38), nombre, sCentro, Color.white);
-        y += 44;
+        Velo(0.65f);
+        var r = new Rect(W / 2 - 310, 76, 620, 612);
+        Carta(r, Noche, 28);
+        Cintillo(W / 2, 40, 340, "TU SALA", Cielo, 36);
+        Texto(new Rect(r.x, r.y + 56, r.width, 26), "Pasa este código a tus amigos", 18, Apagado);
+        string cod = red != null ? red.Codigo : "------";
+        for (int i = 0; i < cod.Length; i++)
+        {
+            var f = new Rect(W / 2 - cod.Length * 36 + i * 72, r.y + 90, 64, 78);
+            Carta(f, Uva, 14);
+            Titular(f, cod[i].ToString(), 46, Dorado);
+        }
+        if (red != null && Boton(new Rect(W / 2 - 120, r.y + 184, 240, 50), "Copiar código", Cielo)) GUIUtility.systemCopyBuffer = red.Codigo;
+        var jugadores = new List<string> { yo.nombre + " (tú)" };
+        foreach (var j in otros.Values) jugadores.Add(j.nombre);
+        for (int i = 0; i < 4; i++)
+        {
+            var f = new Rect(W / 2 - 250 + (i % 2) * 254, r.y + 254 + (i / 2) * 74, 246, 64);
+            bool hay = i < jugadores.Count;
+            Carta(f, hay ? Uva : Oscurecer(Noche, 0.3f), 16);
+            if (hay) Dib(Ico.Gota, new Rect(f.x + 14, f.y + 12, 40, 40), ColorBicho[i]);
+            Texto(new Rect(f.x + 58, f.y, f.width - 66, f.height), hay ? jugadores[i] : "Libre", 22, hay ? Crema : Gris, TextAnchor.MiddleCenter, true);
+        }
+        if (esInvitado) Texto(new Rect(r.x, r.y + 430, r.width, 60), "Esperando a que el anfitrión empiece...", 22, Crema);
+        else if (Boton(new Rect(W / 2 - 180, r.y + 430, 360, 74), "EMPEZAR", Lima, (int)Ico.Jugar)) Transicion("¡Vamos!", () => { if (ronda > 1) EntrarFase(Descanso_); else EmpezarRonda(); });
+        if (Boton(new Rect(W / 2 - 130, r.y + 526, 260, 56), "Salir de la sala", Rojo, (int)Ico.Puerta)) Transicion("Menú principal", () => Salir(""));
     }
 
     void EmpezarSolo()
@@ -151,133 +264,236 @@ public partial class Juego
         EntrarFase(Sala_);
     }
 
+    // ---------- Ajustes ----------
     void Ajustes()
     {
-        Fondo(new Rect(0, 0, W, 720), new Color(0.02f, 0.02f, 0.06f, 0.6f));
-        var r = new Rect(W / 2 - 320, 80, 640, 560);
-        Caja2D(r, Tarjeta);
-        Sombra(new Rect(r.x, r.y + 22, r.width, 56), "AJUSTES", sGrande, Color.white);
-        float y = r.y + 110;
-        Sombra(new Rect(r.x + 60, y, 300, 30), "Sensibilidad de la cámara", sTexto, Color.white);
-        float s = GUI.HorizontalSlider(new Rect(r.x + 380, y + 8, 200, 30), sens, 0.5f, 5);
-        y += 70;
-        Sombra(new Rect(r.x + 60, y, 300, 30), "Volumen", sTexto, Color.white);
-        float v = GUI.HorizontalSlider(new Rect(r.x + 380, y + 8, 200, 30), volumen, 0, 1);
-        y += 70;
-        if (s != sens || v != volumen) { sens = s; volumen = v; PlayerPrefs.SetFloat("sens", s); PlayerPrefs.SetFloat("volumen", v); AplicarAjustes(); }
-        if (Boton(new Rect(r.x + 110, y, 420, 60), "Sombras: " + (sombras ? "SÍ" : "NO"), sombras ? Verde : Gris)) { sombras = !sombras; PlayerPrefs.SetInt("sombras", sombras ? 1 : 0); AplicarAjustes(); }
-        y += 74;
-        if (Boton(new Rect(r.x + 110, y, 420, 60), "Invertir eje vertical: " + (invertirY ? "SÍ" : "NO"), invertirY ? Verde : Gris)) { invertirY = !invertirY; PlayerPrefs.SetInt("invertirY", invertirY ? 1 : 0); }
-        y += 96;
-        if (Boton(new Rect(r.x + 180, y, 280, 62), "VOLVER", Azul)) panel = volverAjustes;
+        Velo(0.78f);
+        float ancho = Mathf.Min(1040, W - 24), col = (ancho - 60) / 2;
+        var r = new Rect(W / 2 - ancho / 2, 80, ancho, 530);
+        Carta(r, Noche, 28);
+        Cintillo(W / 2, 40, 360, "AJUSTES", Morado);
+        var a = new Rect(r.x + 20, r.y + 74, col, 430);
+        var b = new Rect(a.xMax + 20, a.y, col, 430);
+        Carta(a, Uva, 18); Carta(b, Uva, 18);
+        Titular(new Rect(a.x, a.y + 10, a.width, 40), "Juego", 30, Dorado);
+        Titular(new Rect(b.x, b.y + 10, b.width, 40), "Gráficos", 30, Dorado);
+        bool cambio = false;
+
+        float y = a.y + 70;
+        cambio |= Regla(a, ref y, "Sensibilidad", ref sens, 0.5f, 5, sens.ToString("0.0"));
+        cambio |= Regla(a, ref y, "Volumen", ref volumen, 0, 1, Mathf.RoundToInt(volumen * 100) + "%");
+        cambio |= Regla(a, ref y, "Campo de visión", ref campoVision, 55, 95, Mathf.RoundToInt(campoVision) + "°");
+        if (Opcion(a, ref y, "Invertir vertical", invertirY ? "Sí" : "No") != 0) { invertirY = !invertirY; cambio = true; }
+
+        y = b.y + 66;
+        int d = Opcion(b, ref y, "Calidad", NombreCalidad[calidad]);
+        if (d != 0) { calidad = (calidad + d + 3) % 3; cambio = true; }
+        if (!tactil)
+        {
+            if (Opcion(b, ref y, "Pantalla completa", pantallaCompleta ? "Sí" : "No") != 0)
+            {
+                pantallaCompleta = !pantallaCompleta;
+                var res = Screen.currentResolution;
+                if (pantallaCompleta) Screen.SetResolution(res.width, res.height, FullScreenMode.FullScreenWindow);
+                else Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
+            }
+            d = Opcion(b, ref y, "Resolución", Screen.width + " × " + Screen.height);
+            if (d != 0) CambiarResolucion(d);
+            if (Opcion(b, ref y, "Sincronía vertical", vsync ? "Sí" : "No") != 0) { vsync = !vsync; cambio = true; }
+        }
+        d = Opcion(b, ref y, "Límite de FPS", limiteFps == 0 ? "Sin límite" : limiteFps.ToString());
+        if (d != 0) { int i = Mathf.Max(0, Array.IndexOf(Limites, limiteFps)); limiteFps = Limites[(i + d + Limites.Length) % Limites.Length]; cambio = true; }
+        if (Opcion(b, ref y, "Mostrar FPS", verFps ? "Sí" : "No") != 0) { verFps = !verFps; cambio = true; }
+        if (cambio) GuardarAjustes();
+
+        if (Boton(new Rect(W / 2 - 140, r.yMax + 22, 280, 64), "LISTO", Lima, (int)Ico.Atras)) panel = volverAjustes;
     }
 
+    bool Regla(Rect col, ref float y, string nombre, ref float v, float min, float max, string texto)
+    {
+        Texto(new Rect(col.x + 26, y, col.width - 52, 30), nombre, 20, Crema, TextAnchor.MiddleLeft);
+        Texto(new Rect(col.x + 26, y, col.width - 52, 30), texto, 20, Dorado, TextAnchor.MiddleRight, true);
+        float n = Deslizador(new Rect(col.x + 36, y + 36, col.width - 72, 30), v, min, max);
+        y += 94;
+        if (Mathf.Approximately(n, v)) return false;
+        v = n;
+        return true;
+    }
+
+    int Opcion(Rect col, ref float y, string nombre, string valor)
+    {
+        Texto(new Rect(col.x + 22, y, col.width - 270, 44), nombre, 19, Crema, TextAnchor.MiddleLeft);
+        int d = Selector(new Rect(col.xMax - 250, y, 230, 44), valor);
+        y += 60;
+        return d;
+    }
+
+    void CambiarResolucion(int paso)
+    {
+        var lista = new List<Vector2Int>();
+        foreach (var r in Screen.resolutions)
+        {
+            var v = new Vector2Int(r.width, r.height);
+            if (r.height >= 600 && !lista.Contains(v)) lista.Add(v);
+        }
+        if (lista.Count == 0) return;
+        int i = lista.IndexOf(new Vector2Int(Screen.width, Screen.height));
+        i = i < 0 ? lista.Count - 1 : (i + paso + lista.Count) % lista.Count;
+        Screen.SetResolution(lista[i].x, lista[i].y, Screen.fullScreenMode);
+    }
+
+    // ---------- Pausa ----------
     void MenuPausa()
     {
-        var r = new Rect(W / 2 - 270, 120, 540, 480);
-        Caja2D(r, new Color(0.08f, 0.09f, 0.15f, 0.97f));
-        Sombra(new Rect(r.x, r.y + 18, r.width, 56), "PAUSA", sGrande, new Color(0.55f, 1f, 0.5f));
-        Sombra(new Rect(r.x, r.y + 84, r.width, 30), red != null ? "Sala " + red.Codigo + " (la ronda no se detiene)" : "Ronda " + ronda, sPrecio, Color.white);
-        if (Boton(new Rect(r.x + 90, r.y + 140, 360, 68), "Seguir jugando", Verde)) panel = Panel.Ninguno;
-        if (Boton(new Rect(r.x + 90, r.y + 224, 360, 68), "Ajustes", Gris)) { volverAjustes = Panel.Menu; panel = Panel.Ajustes; }
-        if (Boton(new Rect(r.x + 90, r.y + 308, 360, 68), "Salir al menú principal", Rojo)) Salir("");
-        Sombra(new Rect(r.x, r.y + 400, r.width, 30), "Al salir, la ronda actual empieza de nuevo", sPrecio, new Color(0.75f, 0.8f, 0.95f));
+        Velo(0.7f);
+        var r = new Rect(W / 2 - 250, 150, 500, 440);
+        Carta(r, Noche, 28);
+        Cintillo(W / 2, 110, 320, "PAUSA", Lima);
+        Texto(new Rect(r.x, r.y + 58, r.width, 30), red != null ? "Sala " + red.Codigo + " · la ronda no se detiene" : "Ronda " + ronda, 19, Apagado);
+        if (Boton(new Rect(r.x + 60, r.y + 108, 380, 72), "Seguir jugando", Lima, (int)Ico.Jugar)) panel = Panel.Ninguno;
+        if (Boton(new Rect(r.x + 60, r.y + 196, 380, 68), "Ajustes", Morado, (int)Ico.Engranaje)) { volverAjustes = Panel.Menu; panel = Panel.Ajustes; }
+        if (Boton(new Rect(r.x + 60, r.y + 280, 380, 68), "Menú principal", Rojo, (int)Ico.Puerta)) Transicion("Menú principal", () => Salir(""));
+        Texto(new Rect(r.x, r.y + 376, r.width, 30), "Al salir, la ronda actual empieza de nuevo", 17, Apagado);
     }
 
     // ---------- Entre rondas ----------
     void Descanso()
     {
-        var r = new Rect(W / 2 - 420, 110, 840, 520);
-        Caja2D(r, new Color(0.08f, 0.09f, 0.15f, 0.97f));
-        Sombra(new Rect(r.x, r.y + 24, r.width, 56), ronda > 1 ? "¡RONDA " + (ronda - 1) + " SUPERADA!" : "DESCANSO", sGrande, Dorado);
-        Sombra(new Rect(r.x, r.y + 92, r.width, 30), "Siguiente: ronda " + ronda + "  ·  vender $" + Num(Cuota) + " en " + (int)DuracionRonda + " s", sCentro, Color.white);
-        if (Tarjeton(new Rect(r.x + 30, r.y + 150, 250, 250), "CIUDAD", "Construye tu\nciudadcita", Morado, 105)) IrCiudad();
-        if (Tarjeton(new Rect(r.x + 295, r.y + 150, 250, 250), "TIENDA", "Herramientas,\nmáquinas y mejoras", Azul, 100)) { panel = Panel.Tienda; categoria = "comprar"; }
-        if (esInvitado) Tarjeton(new Rect(r.x + 560, r.y + 150, 250, 250), "CONTINUAR", "Lo decide el\nanfitrión", Gris, 2);
-        else if (Tarjeton(new Rect(r.x + 560, r.y + 150, 250, 250), "CONTINUAR", "Jugar la\nronda " + ronda, Verde, 2)) EmpezarRonda();
-        Sombra(new Rect(r.x, r.y + 418, r.width, 28), "Las mejoras duran hasta que pierdas. La ciudad, para siempre.", sPrecio, new Color(0.75f, 0.8f, 0.95f));
-        if (Boton(new Rect(r.x + 280, r.y + 452, 280, 52), "Menú principal", Gris)) { Guardar(); Salir(""); }
+        Velo(0.68f);
+        Cintillo(W / 2, 40, 640, ronda > 1 ? "¡RONDA " + (ronda - 1) + " SUPERADA!" : "DESCANSO", Naranja, 46);
+        var info = new Rect(W / 2 - 330, 142, 660, 52);
+        Carta(info, Noche, 26);
+        Texto(info, "Ronda " + ronda + ":  vende $" + Num(Cuota) + " en " + (int)DuracionRonda + " s     ·     Tienes $" + Num(dinero), 20, Crema, TextAnchor.MiddleCenter, true);
+        if (Tarjeton(new Rect(W / 2 - 444, 226, 280, 340), "CIUDAD", "Construye tu ciudadcita", Morado, 105, "1")) IrALaCiudad();
+        if (Tarjeton(new Rect(W / 2 - 140, 226, 280, 340), "TIENDA", "Herramientas y mejoras", Cielo, 100, "2")) AbrirTienda();
+        if (Tarjeton(new Rect(W / 2 + 164, 226, 280, 340), "CONTINUAR", esInvitado ? "Lo decide el anfitrión" : "Jugar la ronda " + ronda, esInvitado ? Gris : Lima, -1, "Enter")) Continuar();
+        Texto(new Rect(0, 590, W, 28), "Las mejoras duran hasta que pierdas. La ciudad, para siempre.", 18, Apagado);
+        if (Boton(new Rect(W / 2 - 130, 632, 260, 56), "Menú principal", Gris, (int)Ico.Puerta)) Transicion("Menú principal", () => { Guardar(); Salir(""); });
     }
 
-    bool Tarjeton(Rect r, string titulo, string texto, Color c, int icono)
+    void IrALaCiudad() => Transicion("Rumbo a tu ciudad", IrCiudad);
+    void AbrirTienda() { panel = Panel.Tienda; categoria = "comprar"; }
+    void Continuar() { if (!esInvitado) Transicion("Ronda " + ronda, EmpezarRonda); }
+
+    bool Tarjeton(Rect r, string titulo, string texto, Color c, int icono, string tecla)
     {
-        bool b = Boton(r, "", c);
-        GUI.DrawTexture(new Rect(r.x + 60, r.y + 50, 130, 130), iconos[icono]);
-        Sombra(new Rect(r.x, r.y + 14, r.width, 40), titulo, new GUIStyle(sCentro) { fontSize = 30 }, Color.white);
-        Sombra(new Rect(r.x, r.y + 172, r.width, 64), texto, sPrecio, Color.white);
+        var cara = Relieve(r, c, true, 26);
+        var circulo = new Vector2(cara.center.x, cara.y + 150);
+        Imagen(new Rect(circulo.x - 120, circulo.y - 120, 240, 240), tSuave, new Color(1, 1, 1, 0.4f));
+        float sube = Mathf.Sin(Time.unscaledTime * 2 + r.x * 0.01f) * 5;
+        if (icono >= 0) GUI.DrawTexture(new Rect(circulo.x - 84, circulo.y - 84 + sube, 168, 168), iconos[icono]);
+        else Dib(Ico.Jugar, new Rect(circulo.x - 58, circulo.y - 62 + sube, 124, 124), Crema);
+        Titular(new Rect(cara.x, cara.y + 18, cara.width, 46), titulo, 38, Crema);
+        Texto(new Rect(cara.x + 14, cara.y + 246, cara.width - 28, 34), texto, 20, Crema, TextAnchor.MiddleCenter, true);
+        if (!tactil) Tecla(cara.center.x - Mathf.Max(30, 14 + tecla.Length * 11) / 2, cara.y + 288, tecla);
+        bool b = Pulsado(r);
+        if (b) Sonar(sPop, 0.5f, 0.9f);
         return b;
     }
 
     void Derrota()
     {
-        Fondo(new Rect(0, 0, W, 720), new Color(0.25f, 0, 0, 0.55f));
-        var r = new Rect(W / 2 - 320, 150, 640, 420);
-        Caja2D(r, Tarjeta);
-        Sombra(new Rect(r.x, r.y + 30, r.width, 60), "¡PERDISTE!", sGrande, new Color(1f, 0.4f, 0.35f));
-        Sombra(new Rect(r.x, r.y + 112, r.width, 32), "Ronda " + ronda + ": vendiste $" + Num(vendido) + " de $" + Num(Cuota), sCentro, Color.white);
-        Sombra(new Rect(r.x, r.y + 150, r.width, 32), "Don Chancho se quedó con la fábrica", sCentro, Color.white);
-        if (esInvitado) Sombra(new Rect(r.x, r.y + 230, r.width, 40), "Esperando al anfitrión...", sCentro, Dorado);
-        else if (Boton(new Rect(r.x + 90, r.y + 220, 460, 70), "Empezar desde la ronda 1", Verde)) { ReiniciarRondas(); EmpezarRonda(); }
-        if (Boton(new Rect(r.x + 90, r.y + 310, 460, 62), "Menú principal", Gris)) { if (!esInvitado) ReiniciarRondas(); Salir(""); }
+        Fondo(new Rect(0, 0, W, 720), new Color(0.2f, 0.01f, 0.07f, 0.78f));
+        var r = new Rect(W / 2 - 330, 130, 660, 500);
+        Carta(r, Noche, 28);
+        Cintillo(W / 2, 90, 440, "¡PERDISTE!", Rojo, 52);
+        Texto(new Rect(r.x, r.y + 86, r.width, 34), "Don Chancho se quedó con la fábrica", 22, Crema);
+        Titular(new Rect(r.x, r.y + 132, r.width, 60), "Llegaste a la ronda " + ronda, 40, Dorado);
+        Barra(new Rect(r.x + 80, r.y + 206, r.width - 160, 36), (float)(vendido / Cuota), Rojo);
+        Texto(new Rect(r.x + 80, r.y + 206, r.width - 160, 36), "$" + Num(vendido) + " de $" + Num(Cuota), 20, Crema, TextAnchor.MiddleCenter, true, 2);
+        if (esInvitado) Texto(new Rect(r.x, r.y + 290, r.width, 40), "Esperando al anfitrión...", 24, Dorado);
+        else if (Boton(new Rect(r.x + 90, r.y + 276, 480, 76), "Empezar desde la ronda 1", Lima, (int)Ico.Girar)) Reintentar();
+        if (Boton(new Rect(r.x + 90, r.y + 372, 480, 66), "Menú principal", Gris, (int)Ico.Puerta)) Transicion("Menú principal", () => { if (!esInvitado) ReiniciarRondas(); Salir(""); });
     }
+
+    void Reintentar() { if (!esInvitado) Transicion("Ronda 1", () => { ReiniciarRondas(); EmpezarRonda(); }); }
 
     void Victoria()
     {
-        var r = new Rect(W / 2 - 320, 150, 640, 420);
-        Caja2D(r, Tarjeta);
-        Sombra(new Rect(r.x, r.y + 30, r.width, 60), "¡DEUDA PAGADA!", sGrande, Dorado);
+        Velo(0.6f);
+        for (int i = 0; i < 46; i++)
+        {
+            float x = Mathf.Repeat(i * 173.7f, W), y = Mathf.Repeat(Time.unscaledTime * (60 + i % 7 * 18) + i * 97, 760) - 20;
+            Redondo(new Rect(x, y, 10 + i % 3 * 4, 14), ColorBicho[i % 5], 4);
+        }
+        var r = new Rect(W / 2 - 330, 150, 660, 440);
+        Carta(r, Noche, 28);
+        Cintillo(W / 2, 106, 520, "¡DEUDA PAGADA!", Naranja, 50);
         var t = TimeSpan.FromSeconds(tiempoJugado);
-        Sombra(new Rect(r.x, r.y + 112, r.width, 34), "Superaste las " + RondaFinal + " rondas en " + (int)t.TotalMinutes + " min", sCentro, Color.white);
-        if (Boton(new Rect(r.x + 90, r.y + 200, 460, 70), "Seguir (rondas sin fin)", Verde)) EntrarFase(Descanso_);
-        if (Boton(new Rect(r.x + 90, r.y + 290, 460, 62), "Menú principal", Gris)) { Guardar(); Salir(""); }
+        Texto(new Rect(r.x, r.y + 100, r.width, 40), "Superaste las " + RondaFinal + " rondas en " + (int)t.TotalMinutes + " minutos", 24, Crema);
+        if (Boton(new Rect(r.x + 90, r.y + 210, 480, 76), "Seguir (rondas sin fin)", Lima, (int)Ico.Flecha)) EntrarFase(Descanso_);
+        if (Boton(new Rect(r.x + 90, r.y + 312, 480, 66), "Menú principal", Gris, (int)Ico.Puerta)) Transicion("Menú principal", () => { Guardar(); Salir(""); });
+    }
+
+    // ---------- Atajos de teclado en los menus ----------
+    void Atajos()
+    {
+        if (tactil || EnCortina) return;
+        bool enter = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+        if (panel == Panel.Inicio && enter) JugarDesdeMenu();
+        else if (panel == Panel.Derrota && enter) Reintentar();
+        else if (panel == Panel.Descanso && !enCiudad)
+        {
+            if (Input.GetKeyDown(KeyCode.Alpha1)) IrALaCiudad();
+            else if (Input.GetKeyDown(KeyCode.Alpha2)) AbrirTienda();
+            else if (enter) Continuar();
+        }
+        else if (panel == Panel.Construir && parcela >= 0 && ciudad[parcela] == '0')
+            for (int i = 1; i <= 5; i++)
+                if (Input.GetKeyDown(KeyCode.Alpha0 + i) && dinero >= Precio(i)) { PedirObra(parcela, i); panel = Panel.Ninguno; }
     }
 
     // ---------- Ciudad ----------
     void PantallaCiudad()
     {
-        Caja2D(new Rect(12, 12, 260, 68), Tarjeta);
-        Circulo(new Vector2(48, 46), 24, Dorado);
-        Sombra(new Rect(30, 30, 36, 32), "$", sCentro, new Color(0.45f, 0.28f, 0));
-        Sombra(new Rect(84, 24, 180, 46), Num(dinero), sDinero, new Color(0.6f, 1f, 0.55f));
-        Sombra(new Rect(W / 2 - 300, 16, 600, 34), "TU CIUDAD", new GUIStyle(sCentro) { fontSize = 30 }, Color.white);
-        if (Boton(new Rect(W - 230, 12, 218, 62), tactil ? "VOLVER" : "VOLVER [Esc]", Rojo)) { SalirCiudad(); return; }
-        foreach (var j in otros.Values) Mundo(j.avatar.position + Vector3.up * 2.15f, j.nombre, new Color(0.6f, 0.9f, 1f));
+        ChipDinero();
+        Cintillo(W / 2, 8, 300, "TU CIUDAD", Lima, 30);
+        if (Boton(new Rect(W - 200, 14, 184, 62), "VOLVER", Rojo, (int)Ico.Atras)) { Transicion("De vuelta a la fábrica", SalirCiudad); return; }
+        foreach (var j in otros.Values) Mundo(j.avatar.position + Vector3.up * 2.15f, j.nombre, Cielo);
         if (panel == Panel.Construir) { MenuConstruir(); return; }
 
-        Circulo(new Vector2(W / 2, 360), 4, Color.white);
+        Circulo(new Vector2(W / 2, 360), 6, Tinta);
+        Circulo(new Vector2(W / 2, 360), 3.5f, Crema);
         if (parcela >= 0)
         {
             int tipo = ciudad[parcela] - '0';
-            var r = new Rect(W / 2 - 220, 396, 440, 48);
-            Caja2D(r, Tarjeta);
-            Sombra(r, (tactil ? "" : "[E]  ") + (tipo == 0 ? "Construir aquí" : NombreEdificio[tipo] + ": " + Ventaja[tipo]), sCentro, Color.white);
+            Aviso(400, tipo == 0 ? "Construir aquí" : NombreEdificio[tipo] + ": " + Ventaja[tipo], Crema, tactil ? "" : "E");
         }
-        Sombra(new Rect(0, 672, W, 30), "Mira un terreno de cerca para construir. Cada edificio da una ventaja en las rondas.", sPrecio, Color.white);
+        Pildora(W / 2, 668, "Mira un terreno de cerca para construir. Cada edificio da una ventaja en las rondas.", 17, Crema);
         if (tactil) ControlesTactiles(false);
     }
 
     void MenuConstruir()
     {
         if (parcela < 0) { panel = Panel.Ninguno; return; }
+        Velo(0.55f);
         int actual = ciudad[parcela] - '0';
-        var r = new Rect(W / 2 - 320, 110, 640, 510);
-        Caja2D(r, new Color(0.08f, 0.09f, 0.15f, 0.97f));
-        Sombra(new Rect(r.x, r.y + 16, r.width, 40), actual == 0 ? "¿Qué construyes?" : NombreEdificio[actual], sCentro, Dorado);
-        float y = r.y + 68;
         if (actual == 0)
+        {
+            Cintillo(W / 2, 96, 460, "¿QUÉ CONSTRUYES?", Morado, 36);
+            float ancho = Mathf.Min(220, (W - 40) / 5);
             for (int i = 1; i <= 5; i++)
             {
+                var f = new Rect(W / 2 - ancho * 2.5f + (i - 1) * ancho + 5, 200, ancho - 10, 360);
                 bool puede = dinero >= Precio(i);
-                Sombra(new Rect(r.x + 30, y + 6, 330, 30), NombreEdificio[i], sTexto, Color.white);
-                Sombra(new Rect(r.x + 30, y + 36, 330, 24), Ventaja[i], sChico, new Color(0.75f, 0.8f, 0.95f));
-                if (Boton(new Rect(r.xMax - 210, y + 6, 180, 58), "$" + Num(Precio(i)), puede ? Verde : Gris) && puede) { PedirObra(parcela, i); panel = Panel.Ninguno; }
-                y += 74;
+                Carta(f, Noche, 20);
+                Imagen(new Rect(f.center.x - 90, f.y + 6, 180, 180), tSuave, Alfa(Morado, 0.8f));
+                GUI.DrawTexture(new Rect(f.center.x - 68, f.y + 28, 136, 136), iconos[105 + i]);
+                Titular(new Rect(f.x, f.y + 172, f.width, 34), NombreEdificio[i], i == 5 ? 21 : 28, Dorado);
+                Texto(new Rect(f.x + 10, f.y + 212, f.width - 20, 56), Ventaja[i], 17, Crema, TextAnchor.MiddleCenter, false, 0, true);
+                if (Boton(new Rect(f.x + 12, f.yMax - 80, f.width - 24, 62), "$" + Num(Precio(i)), Lima, -1, puede)) { PedirObra(parcela, i); panel = Panel.Ninguno; }
+                if (!tactil) Tecla(f.x + 10, f.y + 10, i.ToString());
             }
+        }
         else
         {
-            Sombra(new Rect(r.x, y + 40, r.width, 30), Ventaja[actual], sCentro, Color.white);
-            if (Boton(new Rect(r.x + 130, y + 120, 380, 68), "Demoler (+$" + Num(Math.Floor(PrecioEdificio[actual] / 2)) + ")", Rojo)) { PedirObra(parcela, 0); panel = Panel.Ninguno; }
+            var r = new Rect(W / 2 - 240, 170, 480, 380);
+            Carta(r, Noche, 26);
+            Cintillo(W / 2, 130, 380, NombreEdificio[actual], Morado, 34);
+            GUI.DrawTexture(new Rect(W / 2 - 80, r.y + 66, 160, 160), iconos[105 + actual]);
+            Texto(new Rect(r.x, r.y + 236, r.width, 30), Ventaja[actual], 20, Crema);
+            if (Boton(new Rect(r.x + 70, r.y + 286, 340, 66), "Demoler (+$" + Num(Math.Floor(PrecioEdificio[actual] / 2)) + ")", Rojo, (int)Ico.Equis)) { PedirObra(parcela, 0); panel = Panel.Ninguno; }
         }
-        if (Boton(new Rect(r.x + 220, r.yMax - 62, 200, 50), "Cerrar", Gris)) panel = Panel.Ninguno;
+        if (Boton(new Rect(W / 2 - 110, 596, 220, 58), "Cerrar", Gris, (int)Ico.Atras)) panel = Panel.Ninguno;
     }
 }

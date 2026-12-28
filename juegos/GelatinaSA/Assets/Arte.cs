@@ -7,8 +7,8 @@ public partial class Juego
 {
     enum Tex { Liso, Hormigon, Ladrillo, Metal, Madera, Franjas, Piedra, Tela }
 
-    readonly Dictionary<Tex, Texture2D> texturas = new Dictionary<Tex, Texture2D>();
-    readonly Dictionary<Tex, Texture2D> relieves = new Dictionary<Tex, Texture2D>();
+    static readonly Dictionary<Tex, Texture2D> texturas = new Dictionary<Tex, Texture2D>();
+    static readonly Dictionary<Tex, Texture2D> relieves = new Dictionary<Tex, Texture2D>();
     readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
     readonly Dictionary<string, Mesh> mallas = new Dictionary<string, Mesh>();
 
@@ -19,14 +19,15 @@ public partial class Juego
         int xi = Mathf.FloorToInt(x), yi = Mathf.FloorToInt(y);
         float fx = x - xi, fy = y - yi;
         fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-        Func<int, int, float> h = (a, b) =>
-        {
-            a = ((a % periodo) + periodo) % periodo; b = ((b % periodo) + periodo) % periodo;
-            int n = a * 374761 + b * 668265;
-            n = (n ^ (n >> 13)) * 1274126;
-            return ((n ^ (n >> 16)) & 1023) / 1023f;
-        };
-        return Mathf.Lerp(Mathf.Lerp(h(xi, yi), h(xi + 1, yi), fx), Mathf.Lerp(h(xi, yi + 1), h(xi + 1, yi + 1), fx), fy);
+        return Mathf.Lerp(Mathf.Lerp(Azar(xi, yi, periodo), Azar(xi + 1, yi, periodo), fx), Mathf.Lerp(Azar(xi, yi + 1, periodo), Azar(xi + 1, yi + 1, periodo), fx), fy);
+    }
+
+    static float Azar(int a, int b, int periodo)
+    {
+        a = ((a % periodo) + periodo) % periodo; b = ((b % periodo) + periodo) % periodo;
+        int n = a * 374761 + b * 668265;
+        n = (n ^ (n >> 13)) * 1274126;
+        return ((n ^ (n >> 16)) & 1023) / 1023f;
     }
 
     static float Fractal(float u, float v, int baseP)
@@ -97,16 +98,20 @@ public partial class Juego
         c = new Color(g, g, g, 1);
     }
 
-    void CrearTexturas()
+    // Una textura por cuadro, calculada en todos los nucleos
+    System.Collections.IEnumerator CrearTexturas()
     {
         const int N = 256;
         foreach (Tex t in Enum.GetValues(typeof(Tex)))
         {
-            if (t == Tex.Liso) continue;
+            if (t == Tex.Liso || texturas.ContainsKey(t)) continue;
             var cs = new Color[N * N];
             var hs = new float[N * N];
-            for (int y = 0; y < N; y++)
-                for (int x = 0; x < N; x++) Muestra(t, x / (float)N, y / (float)N, out cs[y * N + x], out hs[y * N + x]);
+            var cual = t;
+            System.Threading.Tasks.Parallel.For(0, N, y =>
+            {
+                for (int x = 0; x < N; x++) Muestra(cual, x / (float)N, y / (float)N, out cs[y * N + x], out hs[y * N + x]);
+            });
             var tex = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
             tex.SetPixels(cs); tex.Apply();
             texturas[t] = tex;
@@ -122,6 +127,7 @@ public partial class Juego
             var rel = new Texture2D(N, N, TextureFormat.RGBA32, true, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear };
             rel.SetPixels(ns); rel.Apply();
             relieves[t] = rel;
+            yield return null;
         }
     }
 
@@ -134,6 +140,7 @@ public partial class Juego
         m = new Material(Resources.Load<Material>(t == Tex.Liso ? "Base" : "Relieve")) { color = c };
         if (t != Tex.Liso) { m.mainTexture = texturas[t]; m.SetTexture("_BumpMap", relieves[t]); }
         m.SetFloat("_Glossiness", brillo);
+        m.enableInstancing = true;
         m.SetFloat("_Metallic", metal);
         return mats[k] = m;
     }
@@ -145,6 +152,7 @@ public partial class Juego
         if (mats.TryGetValue(k, out m)) return m;
         m = new Material(Resources.Load<Material>("Vidrio")) { color = new Color(c.r, c.g, c.b, 0.72f) };
         m.SetFloat("_Glossiness", 0.9f);
+        m.enableInstancing = true;
         return mats[k] = m;
     }
 
@@ -705,6 +713,8 @@ public partial class Juego
             Cilindro(Mat(s > 0 ? Hex(0x1565c0) : Hex(0xc62828), Tex.Metal, 0.5f, 0.4f), barril, 0.4f, 1.1f, sala);
             foreach (float y in new[] { -0.3f, 0.3f }) Malla(Toro(0.41f, 0.025f), Acero, barril + Vector3.up * y, sala);
         }
+        // La nave no se mueve: se dibuja junta, con muchas menos llamadas
+        StaticBatchingUtility.Combine(sala.gameObject);
     }
 
     void Pared(Material m, Vector3 pos, Vector3 s) =>
