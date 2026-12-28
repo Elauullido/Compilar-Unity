@@ -140,12 +140,12 @@ public partial class Juego
         for (int vez = 0; vez < 60; vez++)
         {
             var sala = Mejora("sala");
-            double meta = sala.nivel < sala.max ? sala.Coste : double.MaxValue;
+            double meta = sala.nivel < sala.max && ronda >= Desbloqueo(sala) ? sala.Coste : double.MaxValue;
             if (Comprar(sala)) continue;
             Up barata = null;
             foreach (var u in mejoras)
             {
-                if (u.nivel >= u.max || !Abierta(u) || u == sala || u.Coste > meta * 0.45 || u.Coste > dinero) continue;
+                if (u.nivel >= u.max || !Abierta(u) || ronda < Desbloqueo(u) || u == sala || u.Coste > meta * 0.45 || u.Coste > dinero) continue;
                 if (barata == null || u.Coste * (u.cat == "comprar" ? 0.35 : 1) < barata.Coste * (barata.cat == "comprar" ? 0.35 : 1)) barata = u;
             }
             if (barata == null || !Comprar(barata)) return;

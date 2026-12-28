@@ -84,9 +84,18 @@ public partial class Juego
         return true;
     }
 
+    // Las mejoras se van desbloqueando al avanzar de ronda
+    static readonly int[] RondaSala = { 2, 4, 7, 10, 13 };
+    int Desbloqueo(Up u)
+    {
+        if (u.id == "sala") return RondaSala[Math.Min(u.nivel, RondaSala.Length - 1)];
+        if (u.cat == "comprar" || u.max == 1) return 1;
+        return 2 + u.nivel * 15 / u.max;
+    }
+
     bool Comprar(Up u)
     {
-        if (fase != Descanso_ && fase != Victoria_ || u.nivel >= u.max || dinero < u.Coste || !Abierta(u)) return false;
+        if (fase != Descanso_ && fase != Victoria_ || u.nivel >= u.max || dinero < u.Coste || !Abierta(u) || ronda < Desbloqueo(u)) return false;
         dinero -= u.Coste;
         u.nivel++;
         Sonar(sExito, 0.5f, 1.3f);
@@ -639,9 +648,9 @@ public partial class Juego
             string nivel = u.cat != "comprar" ? "  " + u.nivel + "/" + u.max : u.max > 1 ? "  " + (u.nivel + 1) + "/" + u.max : "";
             Sombra(new Rect(f.x + 14, f.y + 10, 340, 28), u.nombre + nivel, new GUIStyle(sTexto) { fontSize = 20 }, Color.white);
             GUI.Label(new Rect(x, f.y + 42, f.xMax - 126 - x, 54), u.desc, sChico);
-            bool tope = u.nivel >= u.max, cerrada = u.sala > nivelSala, alcanza = !tope && !cerrada && dinero >= u.Coste;
+            bool tope = u.nivel >= u.max, cerrada = u.sala > nivelSala, pronto = !tope && ronda < Desbloqueo(u), alcanza = !tope && !cerrada && !pronto && dinero >= u.Coste;
             var boton = new Rect(f.xMax - 118, f.y + 40, 108, 50);
-            string etiqueta = tope ? "MÁXIMO" : cerrada ? "Amplía " + u.sala : "$" + Num(u.Coste);
+            string etiqueta = tope ? "MÁXIMO" : cerrada ? "Amplía " + u.sala : pronto ? "Ronda " + Desbloqueo(u) : "$" + Num(u.Coste);
             if (Boton(boton, etiqueta, alcanza ? Verde : new Color(0.34f, 0.35f, 0.44f)) && alcanza) PedirCompra(u);
         }
     }

@@ -29,7 +29,7 @@ public partial class Juego : MonoBehaviour
 
     static readonly string[] NombreBicho = { "Lima", "Chicle", "Glaciar", "Uva", "Lava", "Galaxia" };
     static readonly double[] VidaBicho = { 2, 14, 75, 380, 1800, 8000 };
-    static readonly double[] ValorBicho = { 10, 40, 165, 680, 2700, 10500 };
+    static readonly double[] ValorBicho = { 10, 24, 60, 140, 320, 700 };
     // Franja de la nave (z minimo, z maximo) donde vive cada tipo
     static readonly Vector2[] ZonaZ = { new Vector2(11, 18), new Vector2(19, 27), new Vector2(28, 35), new Vector2(36, 43), new Vector2(44, 51), new Vector2(52, 59) };
     static readonly float[] Anchos = { 18, 24, 30, 36, 42, 48 };
