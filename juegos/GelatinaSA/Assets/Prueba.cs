@@ -225,6 +225,8 @@ public partial class Juego
         return Vector2.zero;
     }
 
+    bool entregando;
+
     Vector2 Bot()
     {
         if (fase != Jugando_ || enCiudad) return Vector2.zero;
@@ -237,7 +239,10 @@ public partial class Juego
         }
         int trit = 0;
         for (int i = 1; i < trits.Length; i++) if (Activa(trits[i]) && Plano(yo.pos, trits[i].pos) < Plano(yo.pos, trits[trit].pos)) trit = i;
-        if (gel + cubos >= Capacidad) return IrADepositar(trit, trits[trit].pos);
+        // Entrega al juntar un buen monton, sin esperar a llenar una mochila enorme
+        if (gel >= Mathf.Min(Capacidad, 30)) entregando = true;
+        if (gel == 0) entregando = false;
+        if (entregando || gel > 0 && gel + cubos >= Capacidad) return IrADepositar(trit, trits[trit].pos);
         if (!Tiene("cinta"))
             foreach (var t in trits)
                 if (t.bandeja.Count >= 8 || t.bandeja.Count > 0 && t.cola.Count == 0 && gel == 0)
@@ -276,7 +281,7 @@ public partial class Juego
             double ritmo = ValorBicho[z] / (VidaBicho[z] / dps + 1 + Plano(new Vector3(0, 0, ZonaZ[z].x + 2), trits[trit].pos) / 25);
             if (VidaBicho[z] <= dps * 6 && ritmo > mejorRitmo) { mejorRitmo = ritmo; zona = z; }
         }
-        CambiarHerramienta(Tiene("rayo") ? 2 : 0);
+        CambiarHerramienta(Tiene("rayo") && RayoDps > Dano / Intervalo ? 2 : 0);
         Bicho bicho = null; float db = 999;
         foreach (var b in bichos) { float d = Plano(b.t.position, yo.pos); if (b.tipo == zona && d < db) { db = d; bicho = b; } }
         giroX = 18;
