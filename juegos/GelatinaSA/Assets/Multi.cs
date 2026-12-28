@@ -52,6 +52,7 @@ public partial class Juego
     void PedirAgarrar(int id) { if (esInvitado) red.Todos("A " + id); else Agarrar(yo, id); }
     void PedirDepositar(int destino) { if (esInvitado) red.Todos("D " + destino); else Depositar(yo, destino); }
     void PedirCompra(Up u) { if (esInvitado) red.Todos("B " + u.id); else Comprar(u); }
+    void PedirObra(int i, int tipo) { if (esInvitado) red.Todos("C " + i + " " + tipo); else Construir(i, tipo); }
 
     void Anunciar(string s)
     {
@@ -96,6 +97,7 @@ public partial class Juego
                     case "G": Golpear(j); break;
                     case "A": Agarrar(j, int.Parse(a[1])); break;
                     case "D": Depositar(j, int.Parse(a[1])); break;
+                    case "C": Construir(int.Parse(a[1]), int.Parse(a[2])); break;
                     case "B": if (porId.ContainsKey(a[1])) Comprar(porId[a[1]]); break;
                 }
             }
@@ -129,7 +131,7 @@ public partial class Juego
         red?.Cerrar();
         red = null;
         estadoRed = motivo;
-        Reiniciar(prestigio, false);
+        Reiniciar();
     }
 
     void Enviar()
@@ -140,7 +142,7 @@ public partial class Juego
         if (otros.Count == 0) return;
 
         var s = new StringBuilder("S~");
-        s.Append(dinero.ToString("R")).Append('~').Append(pagado.ToString("R")).Append('~').Append(F(tiempoJugado)).Append('~').Append(ganado ? 1 : 0).Append('~');
+        s.Append(dinero.ToString("R")).Append('~').Append(vendido.ToString("R")).Append('~').Append(F(resta)).Append('~').Append(fase).Append('~');
         s.Append(string.Join(",", mejoras.Select(u => u.nivel.ToString()).ToArray())).Append('~');
         foreach (var b in bichos)
             s.Append(b.id).Append(',').Append(b.tipo).Append(',').Append(b.oro ? 1 : 0).Append(',').Append(F(b.t.position.x)).Append(',').Append(F(b.t.position.z)).Append(',').Append(F((float)(b.hp / b.max))).Append(';');
@@ -165,6 +167,7 @@ public partial class Juego
         s.Append('~').Append(string.Join(",", trits.Select(t => t.cola.Count.ToString()).ToArray())).Append('~');
         foreach (var r in robots.Concat(cazadores))
             s.Append(cazadores.Contains(r) ? 1 : 0).Append(',').Append(F(r.t.position.x)).Append(',').Append(F(r.t.position.z)).Append(',').Append(F(r.t.eulerAngles.y)).Append(';');
+        s.Append('~').Append(ronda).Append('~').Append(ciudad).Append('~').Append(F(tiempoJugado));
         red.Todos(s.ToString());
     }
 
@@ -176,10 +179,17 @@ public partial class Juego
         var nuevo = double.Parse(p[1], CultureInfo.InvariantCulture);
         if (nuevo > dinero) Sonar(sMoneda, 0.3f, 1);
         dinero = nuevo;
-        pagado = double.Parse(p[2], CultureInfo.InvariantCulture);
-        tiempoJugado = Lf(p[3]);
-        if (p[4] == "1" && !ganado) panel = Panel.Victoria;
-        ganado = p[4] == "1";
+        vendido = double.Parse(p[2], CultureInfo.InvariantCulture);
+        resta = Lf(p[3]);
+        ronda = int.Parse(p[11]);
+        p[12].CopyTo(0, ciudad, 0, 25);
+        tiempoJugado = Lf(p[13]);
+        int nueva = int.Parse(p[4]);
+        if (nueva != fase)
+        {
+            if (nueva == Jugando_ && (fase == Derrota_ || ronda == 1)) VaciarFabrica();
+            EntrarFase(nueva);
+        }
         var niveles = p[5].Split(',');
         for (int i = 0; i < mejoras.Count && i < niveles.Length; i++) mejoras[i].nivel = int.Parse(niveles[i]);
         ActualizarFabrica();

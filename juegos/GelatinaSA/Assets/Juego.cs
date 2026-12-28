@@ -7,8 +7,6 @@ using UnityEngine;
 // El anfitrion (o el jugador solo) simula el mundo; los invitados mandan acciones (Multi.cs).
 public partial class Juego : MonoBehaviour
 {
-    const double Deuda = 3000000;
-
     class Bicho { public int id, tipo; public Transform t, cuerpo; public bool oro; public double hp, max; public Vector3 meta; public float salto, dolor; }
     class Cosa { public int id, tipo; public Transform t; public bool cubo, oro, reservada, volando; public double valor; public Vector3 destino; }
     class Jugador
@@ -49,10 +47,9 @@ public partial class Juego : MonoBehaviour
         new Hueco { pos = new Vector3(9, 0, 23.5f), mejora = "hueco2" } };
 
     // Estado guardado
-    double dinero, pagado, totalGanado;
+    double dinero, totalGanado;
     float tiempoJugado;
     bool ganado, jugando;
-    int prestigio;
 
     readonly Jugador yo = new Jugador();
     readonly Dictionary<int, Jugador> otros = new Dictionary<int, Jugador>();
@@ -82,7 +79,7 @@ public partial class Juego : MonoBehaviour
     float Intervalo => 0.5f * Mathf.Pow(0.93f, N("golpe"));
     float Alcance => 2.6f + 0.15f * N("tamano");
     float Velocidad => 5.2f + 0.5f * N("correr");
-    int Capacidad => 10 + 4 * N("mochila");
+    int Capacidad => 10 + 4 * N("mochila") + Edificios(1);
     float Brazos => 2.6f + 0.45f * N("brazos");
     float CadaAgarre => 0.42f * Mathf.Pow(0.85f, N("manos"));
     int Multi => 1 + N("multi");
@@ -92,8 +89,8 @@ public partial class Juego : MonoBehaviour
     double RayoDps => 40 * Math.Pow(1.38, N("rayofuerza"));
     float RayoAlcance => 7 + 0.8f * N("rayoalcance");
     int RayoCadena => 1 + N("rayocadena");
-    float TiempoTrit => 0.5f * Mathf.Pow(0.82f, N("trit"));
-    double MultValor => (1 + 0.15 * N("valor")) * (1 + prestigio) / (1 + 0.5 * (Jugadores - 1));
+    float TiempoTrit => 0.5f * Mathf.Pow(0.82f, N("trit")) * Mathf.Pow(0.97f, Edificios(3));
+    double MultValor => (1 + 0.15 * N("valor")) / (1 + 0.5 * (Jugadores - 1)) * (1 + 0.02 * Edificios(2) + 0.06 * Edificios(4));
     float ProbDoble => 0.06f * N("doble");
     int MaxBichos => 9 + N("poblacion");
     float Reaparicion => 1.0f * Mathf.Pow(0.88f, N("cria"));
@@ -112,11 +109,11 @@ public partial class Juego : MonoBehaviour
         if (tactil) Screen.sleepTimeout = SleepTimeout.NeverSleep;
         CargarMejoras();
         yo.nombre = PlayerPrefs.GetString("nombre", "Jugador" + UnityEngine.Random.Range(100, 1000));
-        sens = PlayerPrefs.GetFloat("sens", 2);
         PrepararPrueba();
         CrearSonidos();
         Cargar();
         CrearMundo();
+        CargarAjustes();
         CrearIconos();
         EmpezarPrueba();
     }
@@ -145,7 +142,6 @@ public partial class Juego : MonoBehaviour
         RenderSettings.ambientSkyColor = new Color(0.55f, 0.56f, 0.62f);
         RenderSettings.ambientEquatorColor = new Color(0.46f, 0.43f, 0.42f);
         RenderSettings.ambientGroundColor = new Color(0.28f, 0.25f, 0.24f);
-        QualitySettings.shadows = tactil ? ShadowQuality.Disable : ShadowQuality.All;
         QualitySettings.shadowDistance = 35;
         QualitySettings.pixelLightCount = tactil ? 3 : 6;
         QualitySettings.antiAliasing = tactil ? 0 : 2;
@@ -214,18 +210,21 @@ public partial class Juego : MonoBehaviour
         if (jugando)
         {
             Mover(dt);
-            if (!esInvitado)
+            // Jugando solo, la pausa detiene la ronda
+            bool pausa = red == null && (panel == Panel.Menu || panel == Panel.Ajustes);
+            if (!esInvitado && fase == Jugando_ && !pausa)
             {
-                if (!ganado) tiempoJugado += dt;
+                tiempoJugado += dt;
+                resta -= dt;
                 Aparecer(dt);
                 UsarHerramientas(dt);
                 Fabrica(dt);
                 Robots(dt);
-                tGuardar += dt;
-                if (tGuardar > 5) { tGuardar = 0; Guardar(); }
+                if (resta <= 0) TerminarRonda();
             }
             Enviar();
         }
+        AnimarCiudad();
         AnimarBichos(dt);
         AnimarMano(dt);
         AnimarFabrica(dt);
@@ -237,6 +236,7 @@ public partial class Juego : MonoBehaviour
 
     bool Transitable(Vector3 p)
     {
+        if (enCiudad) return TransitableCiudad(p);
         if (Mathf.Abs(p.x) > Ancho / 2 - 0.55f || p.z < 0.55f || p.z > Largo - 0.55f) return false;
         foreach (var t in trits) if (Activa(t) && Mathf.Abs(p.x - t.pos.x) < 1.75f && Mathf.Abs(p.z - t.pos.z) < 1.35f) return false;
         foreach (var h in huecos) if (Activo(h) && Plano(p, h.pos) < 1.8f) return false;
@@ -263,6 +263,15 @@ public partial class Juego : MonoBehaviour
 
     void Camara(float dt)
     {
+        mano.gameObject.SetActive(jugando && !enCiudad && fase == Jugando_);
+        if (!jugando)
+        {
+            // En el menu la camara pasea por la fabrica
+            float a = Time.unscaledTime * 0.07f;
+            cam.transform.position = new Vector3(Mathf.Sin(a) * 5, 3.4f, 9 + Mathf.Cos(a) * 6);
+            cam.transform.LookAt(new Vector3(0, 0.8f, 9));
+            return;
+        }
         temblor = Mathf.Max(0, temblor - dt * 0.8f);
         cam.transform.position = yo.pos + new Vector3(0, 1.7f + Mathf.Sin(paso) * 0.035f, 0);
         cam.transform.rotation = Quaternion.Euler(giroX + UnityEngine.Random.Range(-temblor, temblor) * 3, yo.giro + UnityEngine.Random.Range(-temblor, temblor) * 3, 0);
@@ -348,7 +357,7 @@ public partial class Juego : MonoBehaviour
     // Un golpe de mazo: lo pide un clic (o el mazo automatico)
     void Golpear(Jugador j)
     {
-        if (Time.time < j.tGolpe) return;
+        if (fase != Jugando_ || Time.time < j.tGolpe) return;
         j.tGolpe = Time.time + Intervalo * 0.9f;
         var objetivo = Apuntado(j, Alcance, 40);
         if (objetivo == null) return;
@@ -462,7 +471,7 @@ public partial class Juego : MonoBehaviour
 
     void Agarrar(Jugador j, int id)
     {
-        if (Time.time < j.tAgarre) return;
+        if (fase != Jugando_ || Time.time < j.tAgarre) return;
         var primero = BuscarCosa(id);
         if (primero == null || Plano(primero.t.position, j.pos) > Brazos + 1) return;
         j.tAgarre = Time.time + CadaAgarre * 0.9f;
@@ -481,22 +490,11 @@ public partial class Juego : MonoBehaviour
         }
     }
 
-    // destino: 0-2 trituradoras, 10-11 agujeros, 20 Don Chancho
+    // destino: 0-2 trituradoras, 10-11 agujeros
     void Depositar(Jugador j, int destino)
     {
-        if (Time.time < j.tAgarre) return;
+        if (fase != Jugando_ || Time.time < j.tAgarre) return;
         j.tAgarre = Time.time + CadaAgarre * 0.9f;
-        if (destino == 20)
-        {
-            if (ganado || Plano(j.pos, PosChancho) > 4) return;
-            double cuanto = Math.Floor(Math.Min(Math.Min(dinero, Deuda - pagado), Math.Max(Deuda / 100, dinero / 8)));
-            if (cuanto < 1) return;
-            dinero -= cuanto;
-            pagado += cuanto;
-            Sonar(sMoneda, 0.35f, 0.7f);
-            if (pagado >= Deuda) { ganado = true; panel = Panel.Victoria; Sonar(sExito, 1, 1); Anunciar("¡Deuda pagada!"); Guardar(); }
-            return;
-        }
         bool hueco = destino >= 10;
         if (hueco ? destino - 10 >= huecos.Length || !Activo(huecos[destino - 10]) : destino < 0 || destino >= trits.Length || !Activa(trits[destino])) return;
         var pos = hueco ? huecos[destino - 10].pos : trits[destino].pos;
@@ -528,6 +526,7 @@ public partial class Juego : MonoBehaviour
         double v = Math.Max(1, Math.Round(c.valor * MultValor));
         dinero += v;
         totalGanado += v;
+        vendido += v;
         carteles.Add(new Cartel { p = hueco + new Vector3(UnityEngine.Random.Range(-0.7f, 0.7f), 0.9f, 0), s = "+$" + Num(v), c = new Color(0.4f, 1f, 0.4f), t = 1 });
         var t = c.t;
         Lanzar(t, hueco, () => Destroy(t.gameObject));

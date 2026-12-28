@@ -6,7 +6,7 @@ using UnityEngine;
 // Prueba automatica: -prueba carpeta (un bot juega todo) y -crear / -unirse CODIGO (prueba en linea)
 public partial class Juego
 {
-    bool prueba, vista, pruebaRed;
+    bool prueba, vista, pruebaRed, pruebaDerrota;
     string carpeta, fotoNombre;
     int cuadro, enFoto;
     float proximaCompra, proximoLog, inicioReal;
@@ -43,7 +43,7 @@ public partial class Juego
         if (!ok) { Application.Quit(); return; }
         if (codigoAmigo == null) File.WriteAllText(Path.Combine(carpeta, "codigo.txt"), red.Codigo);
         dinero = esInvitado ? 0 : 1000;
-        Empezar();
+        EmpezarSala();
     }
 
     bool Una(string nombre, bool condicion)
@@ -67,39 +67,89 @@ public partial class Juego
             if (vista) { cam.transform.position = camPos; cam.transform.LookAt(camMira); mano.gameObject.SetActive(false); }
             enFoto++;
             if (enFoto == 4) ScreenCapture.CaptureScreenshot(Path.Combine(carpeta, fotoNombre + ".png"));
-            if (enFoto == 8) { enFoto = 0; vista = false; tactil = false; mano.gameObject.SetActive(true); if (jugando) panel = ganado ? Panel.Victoria : Panel.Ninguno; }
+            if (enFoto == 8) { enFoto = 0; vista = false; tactil = false; if (despues != null) { despues(); despues = null; } }
         }
         cam.enabled = enFoto > 0 || cuadro < 3 || pruebaRed;
     }
+
+    Action despues;
+    float esperaDescanso;
+    int ultimaFase = -1;
 
     void FotosSolo()
     {
         if (!jugando)
         {
-            Una("01-inicio", cuadro > 5);
-            if (hechas.Contains("01-inicio") && enFoto == 0) Empezar();
+            if (Una("01-menu", cuadro > 5)) despues = () => panel = Panel.Multi;
+            else if (Una("01b-multi", panel == Panel.Multi)) despues = () => panel = Panel.Inicio;
+            else if (hechas.Contains("01b-multi") && enFoto == 0) EmpezarSolo();
             return;
         }
-        Una("02-juego", tiempoJugado > 8 && animGolpe > 0.3f);
-        Una("03-recoger", tiempoJugado > 20 && objTipo == 1);
-        Una("03b-vender", tiempoJugado > 40 && objTipo == 2 && objId >= 10);
-        if (Una("04-tienda", tiempoJugado > 300)) { panel = Panel.Tienda; categoria = "comprar"; }
-        Una("05-mochila", tiempoJugado > 700 && Llevo(false) > 10 && suelo.Count > 3);
-        if (Una("06-maquinas", nivelSala >= 3 && Tiene("cinta"))) Vista(new Vector3(8, 4.3f, 2), new Vector3(-5, 0, 20));
-        if (Una("07-fondo", nivelSala >= 5 && bichos.Count > 30)) Vista(new Vector3(-20, 4.3f, 30), new Vector3(8, 0, 50));
-        if (Una("08-bichos", nivelSala >= 5 && hechas.Contains("07-fondo"))) { Lineup(); Vista(new Vector3(0, 1.7f, 53.5f), new Vector3(0, 0.6f, 57)); }
-        if (Una("10-movil", tiempoJugado > 1000 && objTipo > 0)) tactil = true;
-        if (Una("09-victoria", ganado)) panel = Panel.Victoria;
-
-        if (tiempoJugado >= proximoLog)
+        if (fase != ultimaFase)
         {
-            proximoLog += 120;
-            int niveles = 0; foreach (var u in mejoras) niveles += u.nivel;
-            Debug.Log("PRUEBA min=" + (int)(tiempoJugado / 60) + " dinero=" + Num(dinero) + " ganado=" + Num(totalGanado) + " pagado=" + Num(pagado) + " niveles=" + niveles +
-                " sala=" + nivelSala + " asp=" + N("asp") + " cinta=" + N("cinta") + " robot=" + NumRobots + " cazador=" + NumCazadores + " rayo=" + N("rayo") + " fuerza=" + N("fuerza") + " suelo=" + suelo.Count);
+            ultimaFase = fase;
+            if (fase != Jugando_)
+                Debug.Log("PRUEBA fin ronda=" + (fase == Derrota_ ? ronda : ronda - 1) + " fase=" + fase + " vendido=" + (int)vendido + " cuota=" + (long)Cuotas[Mathf.Clamp(ronda - 2, 0, RondaFinal - 1)] +
+                    " dinero=" + Num(dinero) + " sala=" + nivelSala + " min=" + (int)(tiempoJugado / 60) + " fuerza=" + N("fuerza"));
         }
-        if (ganado && hechas.Contains("09-victoria") && enFoto == 0) { Debug.Log("PRUEBA GANADA en " + tiempoJugado + " s"); Application.Quit(); }
-        if (tiempoJugado > 6000) { Debug.Log("PRUEBA NO TERMINA"); Application.Quit(); }
+        if (fase == Jugando_)
+        {
+            Una("02-juego", resta < 120 && animGolpe > 0.3f);
+            if (Una("06-pausa", ronda == 2 && resta < 100)) { panel = Panel.Menu; despues = () => { volverAjustes = Panel.Menu; panel = Panel.Ajustes; }; }
+            else if (Una("07-ajustes", panel == Panel.Ajustes)) despues = () => panel = Panel.Ninguno;
+            if (Una("10-movil", ronda == 6 && resta < 80 && objTipo > 0)) tactil = true;
+            return;
+        }
+        if (enFoto > 0) return;
+        if (fase == Descanso_)
+        {
+            // Compra, construye y sigue
+            if (Una("03-descanso", ronda == 4)) return;
+            if (ronda == 8 && !hechas.Contains("05-ciudad"))
+            {
+                if (!enCiudad) { IrCiudad(); double antes = dinero; dinero = 1e9; int[] plano = { 1, 2, 0, 4, 3, 1, 5, 1, 2, 0 }; for (int i = 0; i < plano.Length; i++) Construir(i, plano[i]); dinero = antes; esperaDescanso = cuadro + 10; }
+                else if (cuadro > esperaDescanso && Una("05-ciudad", true)) despues = SalirCiudad;
+                return;
+            }
+            ComprarBot();
+            if (Una("04-tienda", ronda == 9)) { panel = Panel.Tienda; categoria = "comprar"; despues = () => panel = Panel.Descanso; return; }
+            if (ronda > RondaFinal + 1) { Application.Quit(); return; }
+            EmpezarRonda();
+        }
+        else if (fase == Victoria_)
+        {
+            if (!Una("09-victoria", true) && !pruebaDerrota)
+            {
+                // Al final se prueba perder una ronda
+                Debug.Log("PRUEBA GANADA en " + tiempoJugado + " s");
+                pruebaDerrota = true;
+                EntrarFase(Descanso_);
+                ronda = 40;
+                EmpezarRonda();
+                resta = 0.5f;
+            }
+        }
+        else if (fase == Derrota_)
+        {
+            if (!Una("08-derrota", true)) { ReiniciarRondas(); Debug.Log("PRUEBA tras perder ronda=" + ronda + " dinero=" + dinero + " sala=" + nivelSala); Application.Quit(); }
+        }
+    }
+
+    void ComprarBot()
+    {
+        for (int vez = 0; vez < 60; vez++)
+        {
+            var sala = Mejora("sala");
+            double meta = sala.nivel < sala.max ? sala.Coste : double.MaxValue;
+            if (Comprar(sala)) continue;
+            Up barata = null;
+            foreach (var u in mejoras)
+            {
+                if (u.nivel >= u.max || !Abierta(u) || u == sala || u.Coste > meta * 0.45 || u.Coste > dinero) continue;
+                if (barata == null || u.Coste * (u.cat == "comprar" ? 0.35 : 1) < barata.Coste * (barata.cat == "comprar" ? 0.35 : 1)) barata = u;
+            }
+            if (barata == null || !Comprar(barata)) return;
+        }
     }
 
     void FotosRed()
@@ -108,16 +158,22 @@ public partial class Juego
         string quien = esInvitado ? "invitado" : "anfitrion";
         Jugador otro = null;
         foreach (var j in otros.Values) otro = j;
-        if (Una("red-" + quien, t > 45))
+        if (!esInvitado)
+        {
+            if (fase == Sala_ && t > 14 && enFoto == 0 && !Una("red-sala", true)) EmpezarRonda();
+            if (fase == Jugando_ && t > 45 && !hechas.Contains("fin")) { hechas.Add("fin"); vendido = Cuota + 1; resta = 1; }
+        }
+        if (Una("red-" + quien, t > 35 && fase == Jugando_))
         {
             if (otro != null) Vista(otro.avatar.position + new Vector3(2.2f, 2.3f, -3f), otro.avatar.position + Vector3.up);
         }
+        Una("red-" + quien + "-descanso", fase == Descanso_ && t > 48);
         if (Time.realtimeSinceStartup >= proximoLog)
         {
             proximoLog = Time.realtimeSinceStartup + 5;
-            Debug.Log("PRUEBA " + quien + " t=" + (int)t + " jugadores=" + Jugadores + " bichos=" + bichos.Count + " suelo=" + suelo.Count + " mochila=" + (Llevo(false) + Llevo(true)) + " dinero=" + Num(dinero) + " ganado=" + Num(totalGanado));
+            Debug.Log("PRUEBA " + quien + " t=" + (int)t + " jugadores=" + Jugadores + " fase=" + fase + " ronda=" + ronda + " bichos=" + bichos.Count + " mochila=" + (Llevo(false) + Llevo(true)) + " vendido=" + Num(vendido));
         }
-        if (t > (esInvitado ? 55 : 62)) Application.Quit();
+        if (t > (esInvitado ? 56 : 66)) Application.Quit();
     }
 
     // Pone un bicho de cada tipo delante de la camara para revisar los modelos
@@ -171,32 +227,7 @@ public partial class Juego
 
     Vector2 Bot()
     {
-        if (ganado) return Vector2.zero;
-        bool ahorrar = tiempoJugado > 2700 && nivelSala >= 5;
-        if (!pruebaRed && tiempoJugado >= proximaCompra && !ahorrar)
-        {
-            proximaCompra = tiempoJugado + 1.5f;
-            Up barata = null;
-            // Ahorra para la siguiente ampliacion, como haria una persona
-            var sala = Mejora("sala");
-            double meta = sala.nivel < sala.max ? sala.Coste : double.MaxValue;
-            if (dinero >= meta) Comprar(sala);
-            foreach (var u in mejoras)
-            {
-                if (u.nivel >= u.max || !Abierta(u) || u == sala || u.Coste > meta * 0.3) continue;
-                // Las compras nuevas pesan menos para que el bot ahorre por ellas
-                if (barata == null || u.Coste * (u.cat == "comprar" ? 0.35 : 1) < barata.Coste * (barata.cat == "comprar" ? 0.35 : 1)) barata = u;
-            }
-            if (barata != null) Comprar(barata);
-        }
-        if (!pruebaRed && dinero > 1 && (ahorrar && dinero > Deuda / 20 || dinero >= Deuda - pagado)) {
-            // Entra por el pasillo libre entre la tienda y el agujero
-            var sitio = new Vector3(2.6f, 0, 2.2f);
-            if (Plano(yo.pos, PosChancho) > 3.6f) return Ir(yo.pos.z > 4.5f && Mathf.Abs(yo.pos.x - 1) > 1.2f ? new Vector3(1, 0, 4.3f) : sitio, PosChancho);
-            Quieto(PosChancho + Vector3.up * 1.3f);
-            PedirDepositar(20);
-            return Vector2.zero;
-        }
+        if (fase != Jugando_ || enCiudad) return Vector2.zero;
 
         int gel = Llevo(false), cubos = Llevo(true);
         if (cubos > 0 && (gel == 0 || cubos + gel >= Capacidad))

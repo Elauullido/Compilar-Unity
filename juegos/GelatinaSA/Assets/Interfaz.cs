@@ -86,7 +86,7 @@ public partial class Juego
 
     bool Comprar(Up u)
     {
-        if (u.nivel >= u.max || dinero < u.Coste || !Abierta(u)) return false;
+        if (fase != Descanso_ && fase != Victoria_ || u.nivel >= u.max || dinero < u.Coste || !Abierta(u)) return false;
         dinero -= u.Coste;
         u.nivel++;
         Sonar(sExito, 0.5f, 1.3f);
@@ -106,10 +106,10 @@ public partial class Juego
     void Avisar(string s) { aviso = s; avisoHasta = Time.time + 4; }
 
     // ---------- Controles ----------
-    enum Panel { Ninguno, Inicio, Tienda, Menu, Victoria }
+    enum Panel { Ninguno, Inicio, Multi, Ajustes, Sala, Descanso, Tienda, Menu, Derrota, Victoria, Construir }
     Panel panel = Panel.Ninguno;
     string categoria = "comprar";
-    bool tactil, enTienda, borrarSeguro, escribiendoCodigo;
+    bool tactil;
     float sens = 2, tRepetirE, tRepetirGolpe, golpePendiente;
     Vector2 direccion, joyOrigen, joyActual, mirarAntes, toqueInicio;
     float toqueCuando;
@@ -137,7 +137,7 @@ public partial class Juego
     // Un golpe de mazo pedido por el jugador
     void Atacar()
     {
-        if (yo.herramienta != 0 || Time.time < tRepetirGolpe) return;
+        if (enCiudad || fase != Jugando_ || yo.herramienta != 0 || Time.time < tRepetirGolpe) return;
         tRepetirGolpe = Time.time + Intervalo;
         golpePendiente = 0;
         animGolpe = 1;
@@ -153,15 +153,11 @@ public partial class Juego
         yo.usando = false;
         if (!jugando) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; return; }
 
-        bool cerca = Plano(yo.pos, PosTienda + new Vector3(0, 0, 1.2f)) < 1.1f;
-        if (cerca && !enTienda && !prueba) panel = Panel.Tienda;
-        if (!cerca && enTienda && panel == Panel.Tienda) panel = Panel.Ninguno;
-        enTienda = cerca;
+        if (!prueba && Input.GetKeyDown(KeyCode.Escape)) Escape();
+        // En la fabrica solo te mueves durante la ronda; en la ciudad, cuando no hay un menu abierto
         ActualizarObjetivo();
         if (prueba) { direccion = Bot(); return; }
 
-        if (Input.GetKeyDown(KeyCode.Escape)) panel = panel == Panel.Ninguno ? Panel.Menu : Panel.Ninguno;
-        if (Input.GetKeyDown(KeyCode.T) || Input.GetKeyDown(KeyCode.Tab)) panel = panel == Panel.Tienda ? Panel.Ninguno : Panel.Tienda;
         for (int i = 0; i < 3; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) CambiarHerramienta(i);
         if (!tactil && Input.mouseScrollDelta.y != 0 && panel == Panel.Ninguno) SiguienteHerramienta();
 
@@ -181,7 +177,7 @@ public partial class Juego
                 if (Input.GetKey(KeyCode.E)) TeclaE(Input.GetKeyDown(KeyCode.E));
             }
         }
-        if (panel == Panel.Menu || panel == Panel.Victoria) { dedo = dedoMirar = dedoGolpe = dedoE = -1; return; }
+        if (!libre) { dedo = dedoMirar = dedoGolpe = dedoE = -1; return; }
 
         float x = 0, y = 0;
         if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) x -= 1;
@@ -193,6 +189,16 @@ public partial class Juego
         if (golpePendiente > 0) { golpePendiente -= dt; Atacar(); }
     }
 
+    void Escape()
+    {
+        if (enCiudad) { if (panel == Panel.Construir) panel = Panel.Ninguno; else SalirCiudad(); }
+        else if (panel == Panel.Tienda) panel = fase == Victoria_ ? Panel.Victoria : Panel.Descanso;
+        else if (panel == Panel.Ajustes) panel = volverAjustes;
+        else if (panel == Panel.Multi) panel = Panel.Inicio;
+        else if (panel == Panel.Menu) panel = Panel.Ninguno;
+        else if (panel == Panel.Ninguno && fase == Jugando_) panel = Panel.Menu;
+    }
+
     // Izquierda: joystick. Derecha: mirar. Botones de golpear y E (se puede mirar mientras se pulsan).
     void Tocar()
     {
@@ -202,7 +208,7 @@ public partial class Juego
             var p = new Vector2(t.position.x / Escala, 720 - t.position.y / Escala);
             if (t.phase == TouchPhase.Began && panel == Panel.Ninguno)
             {
-                if (Vector2.Distance(p, new Vector2(W + BotonGolpe.x, BotonGolpe.y)) < 82) { dedoGolpe = t.fingerId; mirarAntes = t.position; golpePendiente = 0.25f; }
+                if (!enCiudad && Vector2.Distance(p, new Vector2(W + BotonGolpe.x, BotonGolpe.y)) < 82) { dedoGolpe = t.fingerId; mirarAntes = t.position; golpePendiente = 0.25f; }
                 else if (Vector2.Distance(p, new Vector2(W + BotonE.x, BotonE.y)) < 68) { dedoE = t.fingerId; TeclaE(true); }
                 else if (!SobreInterfaz(p))
                 {
@@ -251,7 +257,7 @@ public partial class Juego
     void Mirar(float dx, float dy)
     {
         yo.giro += dx;
-        giroX = Mathf.Clamp(giroX - dy, -55, 75);
+        giroX = Mathf.Clamp(giroX - (invertirY ? -dy : dy), -55, 75);
     }
 
     // ---------- Que hara la E ----------
@@ -269,6 +275,8 @@ public partial class Juego
     void ActualizarObjetivo()
     {
         objTipo = 0; objTexto = ""; objBoton = "E";
+        if (enCiudad) { if (parcela >= 0) { objTipo = 3; objBoton = "CONSTRUIR"; } return; }
+        if (fase != Jugando_) return;
         Cosa cosa = null;
         float mejorCosa = 30;
         foreach (var c in Recogibles())
@@ -286,7 +294,6 @@ public partial class Juego
         if (Llevo(true) > 0)
             for (int i = 0; i < huecos.Length; i++)
                 if (Activo(huecos[i]) && Plano(huecos[i].pos, yo.pos) < 4.4f && Angulo(yo, huecos[i].pos) < mejor) { mejor = Angulo(yo, huecos[i].pos); destino = 10 + i; texto = "Vender en el agujero"; boton = "VENDER"; }
-        if (!ganado && dinero >= 1 && Plano(PosChancho, yo.pos) < 3.8f && Angulo(yo, PosChancho) < Mathf.Min(mejor, 40)) { destino = 20; texto = "Pagar a Don Chancho"; boton = "PAGAR"; }
 
         if (cosa != null && (destino < 0 || mejorCosa < 9))
         {
@@ -304,7 +311,8 @@ public partial class Juego
         if (!nueva && Time.time < tRepetirE) return;
         if (objTipo == 0) return;
         tRepetirE = Time.time + CadaAgarre;
-        if (objTipo == 1) PedirAgarrar(objId);
+        if (objTipo == 3) { if (nueva) panel = Panel.Construir; }
+        else if (objTipo == 1) PedirAgarrar(objId);
         else PedirDepositar(objId);
     }
 
@@ -317,7 +325,7 @@ public partial class Juego
 
     bool SobreInterfaz(Vector2 p)
     {
-        if (p.y < 100 && p.x > W - 300) return true;
+        if (p.y < 100 && p.x > W - 250) return true;
         for (int i = 0; i < NumHerramientas; i++) if (Ranura(i).Contains(p)) return true;
         return false;
     }
@@ -426,6 +434,8 @@ public partial class Juego
         sCampo = new GUIStyle(GUI.skin.textField) { fontSize = 28, alignment = TextAnchor.MiddleCenter };
     }
 
+    void Fondo(Rect r, Color c) { GUI.color = c; GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white; }
+
     void Caja2D(Rect r, Color c)
     {
         GUI.color = c;
@@ -475,27 +485,11 @@ public partial class Juego
         Sombra(new Rect(v.x / Escala - 250, 720 - v.y / Escala - 18, 500, 36), s, sCentro, c);
     }
 
-    void OnGUI()
-    {
-        if (cam == null || muerto || texRedonda == null) return;
-        Estilos();
-        GUI.matrix = Matrix4x4.Scale(new Vector3(Escala, Escala, 1));
-        if (panel == Panel.Inicio) { Inicio(); return; }
-
-        if (panel == Panel.Ninguno) Carteles();
-        Marcador();
-        if (panel == Panel.Ninguno) Juego2D();
-        if (panel == Panel.Tienda) Tienda();
-        if (panel == Panel.Menu) MenuPausa();
-        if (panel == Panel.Victoria) Victoria();
-    }
-
     void Carteles()
     {
         foreach (var t in trits) if (Activa(t)) Mundo(t.pos + Vector3.up * 2.8f, "TRITURADORA" + (t.enCola > 0 ? " (" + t.enCola + ")" : ""), Color.white);
         foreach (var h in huecos) if (Activo(h)) Mundo(h.pos + Vector3.up * 2.85f, "AGUJERO $", Color.white);
-        Mundo(PosTienda + Vector3.up * 3.25f, "TIENDA", new Color(0.6f, 0.95f, 1f));
-        if (!ganado) Mundo(PosChancho + Vector3.up * 3.1f, "DON CHANCHO: debes $" + Num(Deuda - pagado), new Color(1f, 0.85f, 0.4f));
+        Mundo(PosChancho + Vector3.up * 3.1f, "DON CHANCHO quiere $" + Num(Cuota), new Color(1f, 0.85f, 0.4f));
         foreach (var j in otros.Values) Mundo(j.avatar.position + Vector3.up * 2.15f, j.nombre, new Color(0.6f, 0.9f, 1f));
         foreach (var b in bichos)
         {
@@ -515,15 +509,13 @@ public partial class Juego
         Circulo(new Vector2(48, 46), 17, new Color(1f, 0.88f, 0.4f));
         Sombra(new Rect(30, 30, 36, 32), "$", sCentro, new Color(0.55f, 0.35f, 0f));
         Sombra(new Rect(84, 24, 210, 46), Num(dinero), sDinero, new Color(0.6f, 1f, 0.55f));
-        if (!ganado)
-        {
-            var r = new Rect(W / 2 - 170, 12, 340, 34);
-            Barra(r, (float)(pagado / Deuda), Dorado);
-            Sombra(r, "Deuda: $" + Num(pagado) + " / $" + Num(Deuda), sPrecio, Color.white);
-        }
-        if (red != null) Sombra(new Rect(W / 2 - 200, 50, 400, 28), "Sala " + red.Codigo + "  ·  " + Jugadores + " jugador" + (Jugadores > 1 ? "es" : ""), sPrecio, new Color(0.6f, 0.9f, 1f));
-        if (Boton(new Rect(W - 290, 12, 134, 62), tactil ? "TIENDA" : "TIENDA [T]", new Color(0.12f, 0.45f, 0.75f))) panel = panel == Panel.Tienda ? Panel.Ninguno : Panel.Tienda;
-        if (Boton(new Rect(W - 146, 12, 134, 62), tactil ? "MENÚ" : "MENÚ [Esc]", new Color(0.3f, 0.32f, 0.42f))) { panel = panel == Panel.Menu ? Panel.Ninguno : Panel.Menu; borrarSeguro = false; }
+        var cuota = new Rect(W / 2 - 180, 12, 360, 34);
+        Barra(cuota, (float)(vendido / Cuota), vendido >= Cuota ? Verde : Dorado);
+        Sombra(cuota, (vendido >= Cuota ? "¡CUOTA LOGRADA!  " : "Vendido $") + Num(vendido) + " / $" + Num(Cuota), sPrecio, Color.white);
+        int seg = Mathf.Max(0, Mathf.CeilToInt(resta));
+        Sombra(new Rect(W / 2 - 200, 48, 400, 34), "RONDA " + ronda + (ronda <= RondaFinal ? "/" + RondaFinal : "") + "   " + seg / 60 + ":" + (seg % 60).ToString("00"), sCentro, seg <= 20 && vendido < Cuota ? new Color(1f, 0.4f, 0.35f) : Color.white);
+        if (red != null) Sombra(new Rect(W / 2 - 200, 80, 400, 28), "Sala " + red.Codigo + "  ·  " + Jugadores + " jugador" + (Jugadores > 1 ? "es" : ""), sPrecio, new Color(0.6f, 0.9f, 1f));
+        if (panel == Panel.Ninguno && Boton(new Rect(W - 230, 12, 218, 62), tactil ? "PAUSA" : "PAUSA [Esc]", new Color(0.3f, 0.32f, 0.42f))) panel = Panel.Menu;
 
         // Mochila: que llevas y cuanto
         int total = Llevo(false) + Llevo(true);
@@ -563,6 +555,7 @@ public partial class Juego
             if (!tactil) Sombra(new Rect(r.x + 8, r.y + 4, 20, 22), (i + 1).ToString(), sPrecio, Dorado);
         }
 
+        if (tactil) ControlesTactiles(true);
         // Mira y accion de la E
         Circulo(new Vector2(W / 2, 360), 5, new Color(0, 0, 0, 0.5f));
         Circulo(new Vector2(W / 2, 360), 3, objTipo > 0 ? Dorado : Color.white);
@@ -577,14 +570,19 @@ public partial class Juego
             }
             Sombra(r, objTexto, sCentro, objTipo > 0 ? Color.white : new Color(1f, 0.55f, 0.35f));
         }
-        Sombra(new Rect(0, tactil ? 82 : 588, W, 30), Pista(), sPrecio, new Color(1, 1, 1, 0.9f));
-        if (Time.time < avisoHasta) Sombra(new Rect(0, 130, W, 50), aviso, sCentro, Dorado);
+        Sombra(new Rect(0, tactil ? 108 : 588, W, 30), Pista(), sPrecio, new Color(1, 1, 1, 0.9f));
+        if (Time.time < avisoHasta) Sombra(new Rect(0, 140, W, 50), aviso, sCentro, Dorado);
+    }
 
-        if (!tactil) return;
+    void ControlesTactiles(bool conGolpe)
+    {
+        if (conGolpe)
+        {
         var g = new Vector2(W + BotonGolpe.x, BotonGolpe.y);
         Circulo(g, 80, new Color(1, 1, 1, 0.35f));
         Circulo(g, 72, dedoGolpe >= 0 ? Dorado : new Color(0.85f, 0.28f, 0.25f, 0.9f));
         Sombra(new Rect(g.x - 80, g.y - 16, 160, 32), yo.herramienta == 0 ? "GOLPEAR" : yo.herramienta == 1 ? "ASPIRAR" : "DISPARAR", sCentro, Color.white);
+        }
         var e = new Vector2(W + BotonE.x, BotonE.y);
         Circulo(e, 66, new Color(1, 1, 1, 0.35f));
         Circulo(e, 59, objTipo > 0 ? new Color(0.2f, 0.65f, 0.35f, 0.95f) : new Color(0.3f, 0.32f, 0.42f, 0.8f));
@@ -595,7 +593,7 @@ public partial class Juego
             Circulo(a, 74, new Color(1, 1, 1, 0.18f));
             Circulo(a + new Vector2(direccion.x, -direccion.y) * 70, 32, new Color(1, 1, 1, 0.65f));
         }
-    }
+        }
 
     string Pista()
     {
@@ -621,7 +619,7 @@ public partial class Juego
             if (Boton(new Rect(r.x + 10, y, 186, paso_ - 5), c[1], c[0] == categoria ? new Color(0.85f, 0.55f, 0.08f) : new Color(0.24f, 0.27f, 0.4f))) categoria = c[0];
             y += paso_;
         }
-        if (Boton(new Rect(r.xMax - 64, r.y + 10, 52, 44), "X", new Color(0.75f, 0.22f, 0.22f))) panel = Panel.Ninguno;
+        if (Boton(new Rect(r.xMax - 64, r.y + 10, 52, 44), "X", new Color(0.75f, 0.22f, 0.22f))) panel = fase == Victoria_ ? Panel.Victoria : Panel.Descanso;
         Sombra(new Rect(r.x + 214, r.y + 18, 620, 32), categoria == "comprar" ? "Herramientas, máquinas y ampliaciones" : "Mejoras: " + visibles.Find(c => c[0] == categoria)[1], sTexto, Dorado);
 
         var lista = mejoras.FindAll(u => u.cat == categoria && !(u.cat == "comprar" && u.nivel >= u.max));
@@ -644,75 +642,20 @@ public partial class Juego
         }
     }
 
-    void Inicio()
-    {
-        var r = new Rect(W / 2 - 300, 60, 600, 610);
-        Caja2D(r, Tarjeta);
-        Sombra(new Rect(r.x, r.y + 20, r.width, 60), "GELATINA S.A.", sGrande, new Color(0.55f, 1f, 0.5f));
-        GUI.DrawTexture(new Rect(r.x + 36, r.y + 18, 68, 68), iconos[0]);
-        GUI.DrawTexture(new Rect(r.xMax - 104, r.y + 18, 68, 68), iconos[2]);
-        Sombra(new Rect(r.x, r.y + 92, r.width, 28), "Tu nombre", sPrecio, Color.white);
-        yo.nombre = Limpio(GUI.TextField(new Rect(r.x + 150, r.y + 124, 300, 46), yo.nombre, 12, sCampo));
-        if (Boton(new Rect(r.x + 90, r.y + 188, 420, 68), "JUGAR SOLO", Verde)) Empezar();
-        if (Boton(new Rect(r.x + 90, r.y + 268, 420, 68), "CREAR SALA (con amigos)", new Color(0.12f, 0.45f, 0.75f)) && Conectar(true, "")) Empezar();
-        Sombra(new Rect(r.x, r.y + 354, r.width, 28), "Código de la sala de un amigo", sPrecio, Color.white);
-        codigo = GUI.TextField(new Rect(r.x + 150, r.y + 388, 300, 48), codigo, 6, sCampo).ToUpperInvariant();
-        if (Boton(new Rect(r.x + 90, r.y + 452, 420, 68), "UNIRSE", new Color(0.55f, 0.3f, 0.75f)) && codigo.Length == 6 && Conectar(false, codigo)) Empezar();
-        Sombra(new Rect(r.x, r.y + 540, r.width, 40), estadoRed, sPrecio, new Color(1f, 0.55f, 0.4f));
-    }
-
-    void Empezar()
-    {
-        PlayerPrefs.SetString("nombre", yo.nombre);
-        jugando = true;
-        panel = Panel.Ninguno;
-    }
-
-    void MenuPausa()
-    {
-        var r = new Rect(W / 2 - 270, 100, 540, 540);
-        Caja2D(r, Tarjeta);
-        Sombra(new Rect(r.x, r.y + 16, r.width, 56), "PAUSA", sGrande, new Color(0.55f, 1f, 0.5f));
-        Sombra(new Rect(r.x, r.y + 80, r.width, 30), tactil ? "Izquierda: moverte   Derecha: mirar" : "WASD: moverte   Clic: golpear   E: agarrar y vender", sPrecio, Color.white);
-        if (red != null && Boton(new Rect(r.x + 110, r.y + 120, 320, 56), "Copiar código " + red.Codigo, new Color(0.12f, 0.45f, 0.75f))) GUIUtility.systemCopyBuffer = red.Codigo;
-        Sombra(new Rect(r.x, r.y + 196, r.width, 30), "Sensibilidad", sPrecio, Color.white);
-        float antes = sens;
-        sens = GUI.HorizontalSlider(new Rect(r.x + 110, r.y + 236, 320, 30), sens, 0.5f, 5);
-        if (sens != antes) PlayerPrefs.SetFloat("sens", sens);
-        if (Boton(new Rect(r.x + 110, r.y + 280, 320, 60), "Seguir jugando", Verde)) panel = Panel.Ninguno;
-        if (Boton(new Rect(r.x + 110, r.y + 354, 320, 60), "Volver al inicio", new Color(0.3f, 0.32f, 0.42f))) { Guardar(); Salir(""); }
-        if (red == null && Boton(new Rect(r.x + 110, r.y + 428, 320, 60), borrarSeguro ? "¿Seguro? Toca otra vez" : "Borrar partida", new Color(0.75f, 0.22f, 0.22f)))
-        {
-            if (borrarSeguro) Reiniciar(0, true); else borrarSeguro = true;
-        }
-    }
-
-    void Victoria()
-    {
-        var r = new Rect(W / 2 - 320, 150, 640, 400);
-        Caja2D(r, Tarjeta);
-        Sombra(new Rect(r.x, r.y + 30, r.width, 60), "¡DEUDA PAGADA!", sGrande, Dorado);
-        var t = TimeSpan.FromSeconds(tiempoJugado);
-        Sombra(new Rect(r.x, r.y + 110, r.width, 34), "Tiempo: " + (int)t.TotalMinutes + " min " + t.Seconds + " s", sCentro, Color.white);
-        if (Boton(new Rect(r.x + 90, r.y + 190, 460, 66), "Seguir en mi fábrica", Verde)) panel = Panel.Ninguno;
-        if (red == null && Boton(new Rect(r.x + 90, r.y + 280, 460, 66), "Empezar de nuevo (dinero x" + (prestigio + 2) + ")", new Color(0.12f, 0.45f, 0.75f))) Reiniciar(prestigio + 1, true);
-    }
-
     // ---------- Guardado ----------
+    // Se guarda entre rondas: salir a media ronda la empieza de nuevo
     void Guardar()
     {
-        if (prueba || esInvitado || !jugando) return;
-        PlayerPrefs.SetString("v3_dinero", dinero.ToString("R"));
-        PlayerPrefs.SetString("v3_pagado", pagado.ToString("R"));
-        PlayerPrefs.SetFloat("v3_tiempo", tiempoJugado);
-        PlayerPrefs.SetInt("v3_ganado", ganado ? 1 : 0);
-        PlayerPrefs.SetInt("v3_prestigio", prestigio);
-        foreach (var u in mejoras) PlayerPrefs.SetInt("v3_up_" + u.id, u.nivel);
-        // Lo que queda en la fabrica se guarda como dinero pendiente
-        double pendiente = 0;
-        foreach (var c in yo.carga) pendiente += c.valor * MultValor;
-        foreach (var t in trits) foreach (var lista in new IEnumerable<Cosa>[] { t.bandeja, t.enCinta, t.cola }) foreach (var c in lista) pendiente += c.valor * MultValor;
-        PlayerPrefs.SetString("v3_pendiente", pendiente.ToString("R"));
+        if (prueba || esInvitado || fase == Jugando_) return;
+        PlayerPrefs.SetString("v4_dinero", dinero.ToString("R"));
+        PlayerPrefs.SetFloat("v4_tiempo", tiempoJugado);
+        PlayerPrefs.SetInt("v4_ganado", ganado ? 1 : 0);
+        // Tras una derrota lo guardado es empezar otra vez
+        PlayerPrefs.SetInt("v4_ronda", fase == Derrota_ ? 1 : ronda);
+        PlayerPrefs.SetInt("v4_mejor", mejorRonda);
+        PlayerPrefs.SetString("v4_ciudad", new string(ciudad));
+        foreach (var u in mejoras) PlayerPrefs.SetInt("v4_up_" + u.id, fase == Derrota_ ? 0 : u.nivel);
+        if (fase == Derrota_) PlayerPrefs.SetString("v4_dinero", "0");
         PlayerPrefs.Save();
     }
 
@@ -721,24 +664,19 @@ public partial class Juego
     void Cargar()
     {
         if (prueba) return;
-        dinero = Leer("v3_dinero") + Math.Floor(Leer("v3_pendiente"));
-        pagado = Leer("v3_pagado");
-        tiempoJugado = PlayerPrefs.GetFloat("v3_tiempo", 0);
-        ganado = PlayerPrefs.GetInt("v3_ganado", 0) == 1;
-        prestigio = PlayerPrefs.GetInt("v3_prestigio", 0);
-        foreach (var u in mejoras) u.nivel = PlayerPrefs.GetInt("v3_up_" + u.id, 0);
+        dinero = Leer("v4_dinero");
+        tiempoJugado = PlayerPrefs.GetFloat("v4_tiempo", 0);
+        ganado = PlayerPrefs.GetInt("v4_ganado", 0) == 1;
+        ronda = PlayerPrefs.GetInt("v4_ronda", 1);
+        mejorRonda = PlayerPrefs.GetInt("v4_mejor", 1);
+        var guardada = PlayerPrefs.GetString("v4_ciudad", "");
+        if (guardada.Length == 25) guardada.CopyTo(0, ciudad, 0, 25);
+        foreach (var u in mejoras) u.nivel = PlayerPrefs.GetInt("v4_up_" + u.id, 0);
     }
 
     bool muerto;
-    void Reiniciar(int nuevoPrestigio, bool borrar)
+    void Reiniciar()
     {
-        if (borrar)
-        {
-            foreach (var u in mejoras) PlayerPrefs.DeleteKey("v3_up_" + u.id);
-            foreach (var k in new[] { "dinero", "pagado", "tiempo", "ganado", "pendiente" }) PlayerPrefs.DeleteKey("v3_" + k);
-            PlayerPrefs.SetInt("v3_prestigio", nuevoPrestigio);
-            PlayerPrefs.Save();
-        }
         red?.Cerrar();
         red = null;
         muerto = true;
@@ -747,8 +685,8 @@ public partial class Juego
         nuevo.AddComponent<Juego>().estadoRed = estadoRed;
     }
 
-    void OnApplicationQuit() { Guardar(); red?.Cerrar(); }
-    void OnApplicationPause(bool p) { if (p && cam != null && !muerto) Guardar(); }
+    void OnApplicationQuit() { if (jugando) Guardar(); red?.Cerrar(); }
+    void OnApplicationPause(bool p) { if (p && cam != null && !muerto && jugando) Guardar(); }
 
     // ---------- Sonidos generados ----------
     AudioSource audioS;
