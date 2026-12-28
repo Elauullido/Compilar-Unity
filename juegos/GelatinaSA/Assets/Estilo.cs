@@ -38,7 +38,7 @@ public partial class Juego
         tRedondo = Pintar(128, 128, (u, v) => new Color(1, 1, 1, Mathf.Clamp01(64 - new Vector2(u * 128 - 64, v * 128 - 64).magnitude)));
         tCirculo = tRedondo;
         tSuave = Pintar(128, 128, (u, v) => { float a = Mathf.Clamp01(1 - new Vector2(u * 2 - 1, v * 2 - 1).magnitude); return new Color(1, 1, 1, a * a * (3 - 2 * a)); });
-        tDegradado = Pintar(4, 64, (u, v) => new Color(1, 1, 1, 1 - v), false);
+        tDegradado = Pintar(4, 64, (u, v) => new Color(1, 1, 1, v), false);
         tLado = Pintar(64, 4, (u, v) => new Color(1, 1, 1, Mathf.Pow(1 - u, 1.4f)), false);
         tFranjas = Pintar(64, 64, (u, v) => new Color(1, 1, 1, Mathf.Repeat((u + v) * 4, 1) < 0.5f ? 0.22f : 0), false);
         tFranjas.wrapMode = TextureWrapMode.Repeat;
@@ -86,7 +86,15 @@ public partial class Juego
             case Ico.Flecha: return Rec(p, 0.12f, 0.37f, 0.58f, 0.63f) || Dentro(p, 0.5f, 0.14f, 0.9f, 0.5f, 0.5f, 0.86f);
             case Ico.Atras: return Rec(p, 0.42f, 0.37f, 0.88f, 0.63f) || Dentro(p, 0.5f, 0.14f, 0.1f, 0.5f, 0.5f, 0.86f);
             case Ico.Pausa: return Rec(p, 0.24f, 0.16f, 0.43f, 0.84f) || Rec(p, 0.57f, 0.16f, 0.76f, 0.84f);
-            case Ico.Moneda: return r < 0.46f && !(r > 0.33f && r < 0.39f) && !(Mathf.Abs(c.x) < 0.04f && Mathf.Abs(c.y) < 0.25f) && !(Mathf.Abs(Mathf.Abs(c.y) - 0.13f) < 0.035f && Mathf.Abs(c.x) < 0.13f) && !(Mathf.Abs(c.y) < 0.035f && Mathf.Abs(c.x) < 0.12f);
+            case Ico.Moneda:
+                if (r < 0.46f && r > 0.37f) return true;
+                var q = new float[20];
+                for (int k = 0; k < 10; k++)
+                {
+                    float g = k * Mathf.PI / 5 - Mathf.PI / 2, l = k % 2 == 0 ? 0.29f : 0.13f;
+                    q[k * 2] = 0.5f + Mathf.Cos(g) * l; q[k * 2 + 1] = 0.51f + Mathf.Sin(g) * l;
+                }
+                return Dentro(p, q);
             case Ico.Mochila: return (Rec(p, 0.2f, 0.34f, 0.8f, 0.82f) || Disco(p, 0.5f, 0.42f, 0.3f) && p.y < 0.42f || Disco(p, 0.3f, 0.82f, 0.1f) || Disco(p, 0.7f, 0.82f, 0.1f) || Rec(p, 0.3f, 0.82f, 0.7f, 0.92f) || Mathf.Abs((p - new Vector2(0.5f, 0.18f)).magnitude - 0.12f) < 0.035f && p.y < 0.18f) && !Rec(p, 0.32f, 0.54f, 0.68f, 0.6f);
             case Ico.Reloj: return r < 0.46f && r > 0.36f || Rec(p, 0.46f, 0.24f, 0.54f, 0.54f) || Rec(p, 0.46f, 0.46f, 0.7f, 0.54f);
             case Ico.Candado: return Rec(p, 0.2f, 0.45f, 0.8f, 0.9f) && !Disco(p, 0.5f, 0.63f, 0.07f) && !Rec(p, 0.47f, 0.63f, 0.53f, 0.78f) || p.y <= 0.45f && Mathf.Abs((p - new Vector2(0.5f, 0.34f)).magnitude - 0.2f) < 0.055f && p.y < 0.36f || Rec(p, 0.245f, 0.34f, 0.355f, 0.46f) || Rec(p, 0.645f, 0.34f, 0.755f, 0.46f);
@@ -113,7 +121,9 @@ public partial class Juego
     static void Nueve(Rect r, Texture2D t, float borde, float uv)
     {
         if (Event.current.type != EventType.Repaint) return;
-        borde = Mathf.Min(borde, Mathf.Min(r.width, r.height) / 2);
+        float k = Screen.height / 720f;
+        r = Rect.MinMaxRect(Mathf.Round(r.x * k) / k, Mathf.Round(r.y * k) / k, Mathf.Round(r.xMax * k) / k, Mathf.Round(r.yMax * k) / k);
+        borde = Mathf.Floor(Mathf.Min(borde, Mathf.Min(r.width, r.height) / 2) * k) / k;
         float[] xs = { r.x, r.x + borde, r.xMax - borde, r.xMax }, ys = { r.y, r.y + borde, r.yMax - borde, r.yMax };
         float[] us = { 0, uv, 1 - uv, 1 }, vs = { 1, 1 - uv, uv, 0 };
         for (int i = 0; i < 3; i++)
@@ -128,7 +138,7 @@ public partial class Juego
     {
         var antes = GUI.color;
         GUI.color = c * antes;
-        Nueve(r, tRedondo, radio, 0.498f);
+        Nueve(r, tRedondo, radio, 0.5f);
         GUI.color = antes;
     }
 
@@ -141,7 +151,7 @@ public partial class Juego
     }
 
     void Fondo(Rect r, Color c) => Imagen(r, Texture2D.whiteTexture, c);
-    void Sombrita(Rect r, float a) { var antes = GUI.color; GUI.color = new Color(0, 0, 0, a) * antes; Nueve(r, tSuave, Mathf.Min(r.width, r.height) * 0.3f, 0.49f); GUI.color = antes; }
+    void Sombrita(Rect r, float a) { var antes = GUI.color; GUI.color = new Color(0, 0, 0, a) * antes; Nueve(r, tSuave, Mathf.Min(r.width, r.height) * 0.3f, 0.5f); GUI.color = antes; }
     void Dib(Ico i, Rect r, Color c) => Imagen(r, dibujos[(int)i], c);
     void Circulo(Vector2 centro, float radio, Color c) => Imagen(new Rect(centro.x - radio, centro.y - radio, radio * 2, radio * 2), tCirculo, c);
 
@@ -237,7 +247,7 @@ public partial class Juego
         Redondo(cuerpo, Oscurecer(c, 0.38f), radio - 3);
         var cara = new Rect(cuerpo.x, cuerpo.y, cuerpo.width, cuerpo.height - (labio - baja));
         Redondo(cara, Claro(c, h * 0.14f), radio - 3);
-        Redondo(new Rect(cara.x + 7, cara.y + 4, cara.width - 14, cara.height * 0.36f), new Color(1, 1, 1, activo ? 0.22f : 0.08f), radio - 8);
+        Redondo(new Rect(cara.x + 7, cara.y + 4, cara.width - 14, Mathf.Min(34, cara.height * 0.36f)), new Color(1, 1, 1, activo ? 0.22f : 0.08f), radio - 8);
         return cara;
     }
 

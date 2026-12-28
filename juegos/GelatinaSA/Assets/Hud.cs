@@ -145,7 +145,7 @@ public partial class Juego
         Circulo(new Vector2(W / 2, 360), 6, Alfa(Tinta, 0.8f));
         Circulo(new Vector2(W / 2, 360), 3.5f, objTipo > 0 ? Dorado : Crema);
         if (objTexto != "") Aviso(392, objTexto, objTipo > 0 ? Crema : Naranja, !tactil && objTipo > 0 ? "E" : "");
-        Pildora(W / 2, tactil ? 112 : 580, Pista(), 17, Crema);
+        Pildora(W / 2, tactil ? 112 : 556, Pista(), 17, Crema);
         if (Time.time < avisoHasta) Titular(new Rect(0, 150, W, 50), aviso, 28, Dorado);
 
         float t = Time.unscaledTime - rondaDesde;

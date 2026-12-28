@@ -101,14 +101,6 @@ public partial class Juego
     void Logo(Rect r, int talla)
     {
         var l = new Rect(r.x, r.y, r.width, talla * 1.15f);
-        // Gotas que chorrean bajo las letras
-        float[] donde = { 0.2f, 0.37f, 0.68f, 0.81f };
-        for (int i = 0; i < donde.Length; i++)
-        {
-            float largo = talla * (0.22f + 0.1f * (i % 3)) + Mathf.Sin(Time.realtimeSinceStartup * 1.7f + i * 2) * 5, x = l.x + l.width * donde[i], y = l.yMax - talla * 0.3f;
-            Redondo(new Rect(x - 10, y - 4, 20, largo + 4), Tinta, 10);
-            Redondo(new Rect(x - 6, y - 4, 12, largo), Oscurecer(Lima, 0.15f), 6);
-        }
         Texto(new Rect(l.x, l.y + 6, l.width, l.height), "GELATINA", talla, Oscurecer(Lima, 0.3f), TextAnchor.MiddleCenter, true, talla * 0.085f);
         Texto(l, "GELATINA", talla, Lima, TextAnchor.MiddleCenter, true);
         // Mitad de arriba mas clara: brillo de gelatina
@@ -154,7 +146,6 @@ public partial class Juego
     void MenuPrincipal()
     {
         Imagen(new Rect(0, 0, Mathf.Min(W, 820), 720), tLado, Alfa(Tinta, 0.96f));
-        Imagen(new Rect(0, 520, W, 200), tDegradado, new Color(0.09f, 0.06f, 0.17f, 0));
         Logo(new Rect(30, 34, 500, 200), 100);
         float x = 80, y = 248, ancho = 400;
         bool hayPartida = ronda > 1;

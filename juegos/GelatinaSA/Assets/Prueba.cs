@@ -110,7 +110,7 @@ public partial class Juego
         {
             // Compra, construye y sigue
             if (Una("03-descanso", ronda == 4)) return;
-            if (ronda == 8 && !hechas.Contains("05-ciudad"))
+            if (ronda == 8 && !hechas.Contains("05b-construir"))
             {
                 if (!enCiudad) { IrCiudad(); double antes = dinero; dinero = 1e9; int[] plano = { 1, 2, 0, 4, 3, 1, 5, 1, 2, 0 }; for (int i = 0; i < plano.Length; i++) Construir(i, plano[i]); dinero = antes; esperaDescanso = cuadro + 10; }
                 else if (cuadro > esperaDescanso && Una("05-ciudad", true)) despues = () => { parcela = 12; panel = Panel.Construir; };
@@ -169,7 +169,7 @@ public partial class Juego
             if (fase == Sala_ && t > 14 && enFoto == 0 && !Una("red-sala", true)) EmpezarRonda();
             if (fase == Jugando_ && t > 45 && !hechas.Contains("fin")) { hechas.Add("fin"); vendido = Cuota + 1; resta = 1; }
         }
-        if (Una("red-" + quien, t > 35 && fase == Jugando_))
+        if (Una("red-" + quien, t > 26 && fase == Jugando_))
         {
             if (otro != null) Vista(otro.avatar.position + new Vector3(2.2f, 2.3f, -3f), otro.avatar.position + Vector3.up);
         }

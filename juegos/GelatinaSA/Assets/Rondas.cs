@@ -263,7 +263,8 @@ public partial class Juego
             if (obras[i] != null) Destroy(obras[i].gameObject);
             obras[i] = ModeloEdificio(ciudad[i] - '0', i);
         }
-        // La parcela que estas mirando
+        // La parcela que estas mirando (no cambia con el menu abierto)
+        if (panel == Panel.Construir) { marca.gameObject.SetActive(parcela >= 0); if (parcela >= 0) marca.position = PosParcela(parcela); return; }
         var rayo = new Ray(cam.transform.position, cam.transform.forward);
         var punto = rayo.direction.y < -0.02f ? rayo.GetPoint(Mathf.Min(14, -rayo.origin.y / rayo.direction.y)) : yo.pos + Quaternion.Euler(0, yo.giro, 0) * Vector3.forward * 6;
         parcela = -1;
