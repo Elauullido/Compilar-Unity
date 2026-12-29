@@ -136,7 +136,7 @@ public partial class Juego
             if (ronda == 34 && resta < 120 && HayPiso2 && Una("18-piso2", true)) { Vista(new Vector3(-9, 7, 48), new Vector3(0, 3, 72)); return; }
             if (ronda == 34 && resta < 90 && Una("21-decoracion", true)) { Vista(new Vector3(6, 3.6f, 1.5f), new Vector3(-6, 1.5f, 24)); return; }
             Una("02-juego", resta < 80 && animGolpe > 0.3f);
-            if (ronda == 5 && resta < 40 && Una("23-horda", true)) { Debug.Log("PRUEBA horda vida=" + (int)yo.vida); Vista(yo.pos + new Vector3(0, 6, -6), yo.pos + new Vector3(0, 0, 3)); return; }
+            if (ronda == 5 && resta < 40 && Una("23-horda", true)) { Debug.Log("PRUEBA horda vida=" + (int)yo.vida); Vista(new Vector3(0, 2.6f, 9), new Vector3(0, 0.6f, 14)); return; }
             if (ronda == 10 && resta < 85 && Una("26-puerta-lateral", true)) { var p = PosPuertaPatio(0); Vista(p + new Vector3(-6, 1.5f, -3), p + Vector3.up); return; }
             // La primera mision se visita y se cumple; las demas solo se cumplen
             if (ronda == 12 && resta < 60 && PuertaActiva == 0)
