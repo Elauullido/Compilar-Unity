@@ -22,13 +22,13 @@ public partial class Juego
 
     void CrearRarezas()
     {
-        Rareza("guante", "Guante magnético", "Recoges solo lo que tengas cerca", 0.8);
-        Rareza("botas", "Botas turbo", "Corres 20% más rápido", 0.6);
-        Rareza("escudo", "Peto de goma", "Las mordidas duelen la mitad", 0.6);
-        Rareza("trebol", "Trébol de la suerte", "+6% de gelatinas doradas", 0.9);
-        Rareza("arena", "Reloj de arena", "+40 s solo el próximo día", 0.25);
-        Rareza("pocion", "Poción vendedora", "Ventas x1,5 solo el próximo día", 0.35);
-        Rareza("vendaje", "Armadura de vendas", "Te deja llevar 9 vendas al tiro", 0.3);
+        Rareza("guante", "Guante magnético", "Recoges solo lo que tengas cerca", 1.6);
+        Rareza("botas", "Botas turbo", "Corres 20% más rápido", 1.2);
+        Rareza("escudo", "Peto de goma", "Las mordidas duelen la mitad", 1.2);
+        Rareza("trebol", "Trébol de la suerte", "+6% de gelatinas doradas", 1.8);
+        Rareza("arena", "Reloj de arena", "+40 s solo el próximo día", 0.5);
+        Rareza("pocion", "Poción vendedora", "Ventas x1,5 solo el próximo día", 0.7);
+        Rareza("vendaje", "Armadura de vendas", "Te deja llevar 9 vendas a la vez", 0.6);
     }
     // El precio es una parte de la cuota del momento
     readonly Dictionary<string, double> factorRareza = new Dictionary<string, double>();

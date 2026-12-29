@@ -7,13 +7,13 @@ public partial class Juego
 {
     const int Sala_ = 0, Jugando_ = 1, Descanso_ = 2, Derrota_ = 3, Victoria_ = 4;
     const int RondaFinal = 50;
-    // Cuota de cada ronda, calibrada con el bot de pruebas
+    // Cuota de cada ronda, calibrada con el bot de pruebas (se paga de la plata ganada)
     static readonly double[] Cuotas = {
-        100, 300, 500, 700, 900, 1100, 1300, 2000, 2600, 4000,
-        7500, 13000, 25000, 40000, 55000, 70000, 90000, 150000, 200000, 290000,
-        380000, 500000, 600000, 700000, 950000, 1200000, 1450000, 1700000, 1900000, 2100000,
-        2300000, 2600000, 2900000, 3200000, 3500000, 3800000, 4100000, 4500000, 4800000, 5100000,
-        5400000, 5600000, 5900000, 6100000, 6400000, 6600000, 6900000, 7100000, 7400000, 8000000 };
+        100, 180, 260, 350, 420, 500, 600, 700, 850, 1000,
+        1200, 1400, 1600, 1900, 2200, 2600, 3200, 3900, 4700, 5800,
+        7000, 8500, 10000, 12000, 15000, 18000, 21000, 25000, 29000, 34000,
+        40000, 47000, 55000, 64000, 75000, 87000, 100000, 115000, 130000, 150000,
+        170000, 190000, 215000, 240000, 270000, 300000, 330000, 360000, 400000, 450000 };
 
     int ronda = 1, fase = Sala_, mejorRonda = 1;
     float resta;
@@ -22,7 +22,7 @@ public partial class Juego
 
     // Con mas gente la cuota sube, porque cada uno cobra el total
     // Como la cuota se paga de la plata de todos, es mas baja que lo que se alcanza a vender
-    double CuotaDe(int r) => Math.Round(Cuotas[Mathf.Clamp(r, 1, RondaFinal) - 1] * Mathf.Clamp(0.4f + (r - 16) * 0.025f, 0.4f, 0.65f) * Math.Pow(1.12, Math.Max(0, r - RondaFinal)) * (1 + 0.7 * (Jugadores - 1)));
+    double CuotaDe(int r) => Math.Round(Cuotas[Mathf.Clamp(r, 1, RondaFinal) - 1] * (r % CadaHorda == 0 ? 0.6 : 1) * Math.Pow(1.12, Math.Max(0, r - RondaFinal)) * (1 + 0.7 * (Jugadores - 1)));
     double Cuota => CuotaDe(ronda);
     float DuracionRonda => 100 + 12 * N("reloj") + 3 * Mathf.Min(10, Edificios(5)) + (Tiene("arena") ? 40 : 0);
     // Lo que puso cada uno al terminar el ultimo dia

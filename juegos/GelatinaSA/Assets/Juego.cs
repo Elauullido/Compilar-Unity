@@ -14,7 +14,7 @@ public partial class Juego : MonoBehaviour
         public int id, herramienta; public string nombre = ""; public Vector3 pos = new Vector3(0, 0, 1.8f), meta; public float giro;
         public readonly List<Cosa> carga = new List<Cosa>(); public readonly int[] cuenta = new int[NumTipos * 2]; public float tIman; public string uid = ""; public int atuendo;
         public float tGolpe, tAgarre, tAspira, tApuesta; public bool usando; public Transform avatar; public Red.Conexion con;
-        public double dinero; public float vida = 100;
+        public double dinero; public float vida = 100, tDano;
         // Las mejoras propias de cada invitado (las del jugador local viven en la lista de mejoras)
         public readonly Dictionary<string, int> niveles = new Dictionary<string, int>();
         public int Nivel(string id) => niveles.TryGetValue(id, out var n) ? n : 0;
@@ -101,7 +101,7 @@ public partial class Juego : MonoBehaviour
     double MultValor => (1 + 0.15 * N("valor")) * (1 + 0.02 * Edificios(2) + 0.06 * Edificios(4));
     float ProbDoble => 0.06f * N("doble");
     float Reaparicion => 1.0f * Mathf.Pow(0.88f, N("cria"));
-    float ProbOro => 0.015f + 0.008f * N("oro");
+    float ProbOro => 0.015f + 0.008f * N("oro") + (Tiene("trebol") ? 0.06f : 0);
 
     bool Activa(Trit t) => nivelSala >= t.sala && (t.mejora == null || Tiene(t.mejora));
     bool Activo(Hueco h) => h.mejora == null || Tiene(h.mejora);

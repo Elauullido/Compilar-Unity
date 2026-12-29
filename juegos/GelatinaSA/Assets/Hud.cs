@@ -313,8 +313,15 @@ public partial class Juego
         if (i < 6) GUI.DrawTexture(f, iconos[IconoArma(i)]);
         else
         {
-            Circulo(f.center, f.width * 0.36f, Rosa);
-            Titular(f, "U", Mathf.RoundToInt(f.width * 0.5f), Crema);
+            // Un iman de herradura
+            float u = f.width / 10;
+            Redondo(new Rect(f.x + 2 * u, f.y + 4 * u, 6 * u, 4.5f * u), Rojo, Mathf.RoundToInt(2 * u));
+            foreach (float x in new[] { 2f, 6f })
+            {
+                Fondo(new Rect(f.x + x * u, f.y + 2.5f * u, 2 * u, 3.5f * u), Rojo);
+                Fondo(new Rect(f.x + x * u, f.y + 1.5f * u, 2 * u, 1.5f * u), Crema);
+            }
+            Fondo(new Rect(f.x + 4 * u, f.y + 4 * u, 2 * u, 2.5f * u), Tinta);
         }
     }
 

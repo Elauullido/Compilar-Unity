@@ -46,7 +46,10 @@ public partial class Juego
 
     void Morder(Jugador j)
     {
-        float dano = 6 + ronda * 0.2f;
+        // Por muchas que sean, solo una muerde a la vez
+        if (Time.time < j.tDano) return;
+        j.tDano = Time.time + 0.8f;
+        float dano = 5 + ronda * 0.2f;
         if ((j == yo ? porId["escudo"].nivel : j.Nivel("escudo")) > 0) dano *= 0.5f;
         j.vida -= dano;
         if (j == yo) Ay();

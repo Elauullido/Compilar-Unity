@@ -126,7 +126,7 @@ public partial class Juego
     double Coste(Up u)
     {
         if (u.cat == "mercader") return Math.Max(100, Math.Floor(CuotaDe(ronda) * factorRareza[u.id]));
-        if (u.id == "vendas") return Math.Floor(Math.Max(80, CuotaDe(ronda) * 0.04));
+        if (u.id == "vendas") return Math.Floor(Math.Max(80, CuotaDe(ronda) * 0.08));
         return u.CosteCon(N(u.id));
     }
 
