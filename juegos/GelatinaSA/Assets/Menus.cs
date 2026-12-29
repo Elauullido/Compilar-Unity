@@ -361,7 +361,7 @@ public partial class Juego
         var r = new Rect(W / 2 - 250, 150, 500, 440);
         Carta(r, Noche, 28);
         Cintillo(W / 2, 110, 320, "PAUSA", Lima);
-        Texto(new Rect(r.x, r.y + 58, r.width, 30), red != null ? "Sala " + CodigoVisible + " · la ronda no se detiene" : "Ronda " + ronda, 19, Apagado);
+        Texto(new Rect(r.x, r.y + 58, r.width, 30), EnGrupo ? (Pausado ? "Juego detenido: todos en pausa" : "En pausa " + pausas + " de " + Jugadores + " · se detiene cuando pausen todos") : "Ronda " + ronda + " · juego detenido", 19, Apagado);
         if (Boton(new Rect(r.x + 60, r.y + 108, 380, 72), "Seguir jugando", Lima, (int)Ico.Jugar)) panel = Panel.Ninguno;
         if (Boton(new Rect(r.x + 60, r.y + 196, 380, 68), "Ajustes", Morado, (int)Ico.Engranaje)) { volverAjustes = Panel.Menu; panel = Panel.Ajustes; }
         if (Boton(new Rect(r.x + 60, r.y + 280, 380, 68), "Menú principal", Rojo, (int)Ico.Puerta)) Transicion("Menú principal", () => Salir(""));
@@ -380,7 +380,8 @@ public partial class Juego
         Texto(info, "Ronda " + ronda + ":  vende $" + Num(Cuota) + " en " + (int)DuracionRonda + " s     ·     Tienes $" + Num(dinero), 20, Crema, TextAnchor.MiddleCenter, true);
         if (Tarjeton(new Rect(W / 2 - 444, 226, 280, 340), "CIUDAD", "Construye tu ciudadcita", Morado, 105, "1")) IrALaCiudad();
         if (Tarjeton(new Rect(W / 2 - 140, 226, 280, 340), "TIENDA", "Herramientas y mejoras", Cielo, 100, "2")) AbrirTienda();
-        if (Tarjeton(new Rect(W / 2 + 164, 226, 280, 340), "CONTINUAR", esInvitado ? "Lo decide el anfitrión" : "Jugar la ronda " + ronda, esInvitado ? Gris : Lima, -1, "Enter")) Continuar();
+        string listos = Listos + " de " + Jugadores + " listos";
+        if (Tarjeton(new Rect(W / 2 + 164, 226, 280, 340), EnGrupo && yo.listo ? "¡LISTO!" : "CONTINUAR", EnGrupo ? listos : "Jugar la ronda " + ronda, EnGrupo && yo.listo ? Naranja : Lima, -1, "Enter")) Continuar();
         var menu = new Rect(W / 2 - 130, 632, 260, 56);
         if (ronda > 1)
             Texto(new Rect(0, 566, W, 22), (avisoPatio != "" ? avisoPatio + "  ·  " : "") + "Cada uno puso $" + Num(ParteCuota) + " de la cuota" + (ronda % CadaHorda == 0 ? "  ·  ¡CUIDADO: mañana hay HORDA!" : ""), 17, ronda % CadaHorda == 0 || avisoPatio != "" ? Naranja : Crema);
@@ -395,9 +396,13 @@ public partial class Juego
         if (Boton(menu, "Menú principal", Gris, (int)Ico.Puerta)) Transicion("Menú principal", () => { Guardar(); Salir(""); });
     }
 
-    void IrALaCiudad() => Transicion("Rumbo a tu ciudad", IrCiudad);
-    void AbrirTienda() { panel = Panel.Tienda; categoria = "comprar"; }
-    void Continuar() { if (!esInvitado) Transicion("Ronda " + ronda, EmpezarRonda); }
+    void IrALaCiudad() { yo.listo = false; Transicion("Rumbo a tu ciudad", IrCiudad); }
+    void AbrirTienda() { yo.listo = false; panel = Panel.Tienda; categoria = "comprar"; }
+    void Continuar()
+    {
+        if (EnGrupo) { yo.listo = !yo.listo; Sonar(sPop, 0.5f, yo.listo ? 1.4f : 0.8f); }
+        else if (!esInvitado) Transicion("Ronda " + ronda, EmpezarRonda);
+    }
 
     bool Tarjeton(Rect r, string titulo, string texto, Color c, int icono, string tecla)
     {

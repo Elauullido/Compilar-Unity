@@ -12,7 +12,7 @@ public partial class Juego : MonoBehaviour
     class Jugador
     {
         public int id, herramienta; public string nombre = ""; public Vector3 pos = new Vector3(0, 0, 1.8f), meta; public float giro;
-        public readonly List<Cosa> carga = new List<Cosa>(); public readonly int[] cuenta = new int[NumTipos * 2]; public float tIman; public string uid = ""; public int atuendo;
+        public readonly List<Cosa> carga = new List<Cosa>(); public readonly int[] cuenta = new int[NumTipos * 2]; public float tIman; public string uid = ""; public int atuendo; public bool listo, enPausa;
         public float tGolpe, tAgarre, tAspira, tApuesta; public bool usando; public Transform avatar; public Red.Conexion con;
         public double dinero; public float vida = 100, tDano;
         // Las mejoras propias de cada invitado (las del jugador local viven en la lista de mejoras)
@@ -119,6 +119,8 @@ public partial class Juego : MonoBehaviour
         PrepararPrueba();
         CrearEstilo();
         yo.atuendo = PlayerPrefs.GetInt("atuendo", Atuendo(UnityEngine.Random.Range(0, 6), 0, 0));
+        // La ropa queda guardada desde la primera vez, sea jugando solo o con amigos
+        if (!prueba) { PlayerPrefs.SetInt("atuendo", yo.atuendo); PlayerPrefs.Save(); }
         finales = PlayerPrefs.GetInt("v4_finales", 0);
         // La camara primero, para que la pantalla de carga tenga donde dibujarse
         cam = new GameObject("Camara").AddComponent<Camera>();
@@ -226,8 +228,8 @@ public partial class Juego : MonoBehaviour
         {
             Mover(dt);
             // Jugando solo, la pausa detiene la ronda
-            bool pausa = red == null && (panel == Panel.Menu || panel == Panel.Ajustes || historia >= 0);
-            if (!esInvitado && fase == Jugando_ && !pausa)
+            if (!esInvitado) ContarPausas();
+            if (!esInvitado && fase == Jugando_ && !Pausado)
             {
                 tiempoJugado += dt;
                 resta -= dt;
@@ -240,24 +242,27 @@ public partial class Juego : MonoBehaviour
                 Guantes(dt);
                 if (resta <= 0) TerminarRonda();
             }
+            RevisarListos();
             Enviar();
         }
+        // En pausa todo se queda quieto, incluidas las gelatinas
+        bool quieto = jugando && Pausado;
+        if (quieto) { imanListo += dt; foreach (var m in imanes) m.fin += dt; }
         AnimarCiudad();
         AnimarCasino();
-        AnimarImanes(dt);
+        if (!quieto) AnimarImanes(dt);
         Suavizar(dt);
         foreach (var r in robots) Nivelar(r.t);
         foreach (var r in cazadores) Nivelar(r.t);
         AnimarVestuario();
         AnimarEscaparate();
-        AnimarBichos(dt);
+        if (!quieto) AnimarBichos(dt);
         AnimarPuertas(dt);
         AnimarConsola();
         AnimarMano(dt);
-        AnimarFabrica(dt);
+        if (!quieto) AnimarFabrica(dt);
         AnimarJugadores(dt);
-        Vuelos(dt);
-        Efectos(dt);
+        if (!quieto) { Vuelos(dt); Efectos(dt); }
         Camara(dt);
     }
 

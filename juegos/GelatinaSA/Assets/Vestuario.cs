@@ -39,6 +39,7 @@ public partial class Juego
     {
         yo.atuendo = atuendo;
         PlayerPrefs.SetInt("atuendo", atuendo);
+        PlayerPrefs.Save();
         if (red != null && esInvitado) red.Todos("U " + atuendo);
         Sonar(sPop, 0.5f, 1.2f);
     }

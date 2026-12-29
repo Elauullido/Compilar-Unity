@@ -106,6 +106,8 @@ public partial class Juego
     void EntrarFase(int f)
     {
         fase = f;
+        yo.listo = false;
+        foreach (var o in otros.Values) o.listo = false;
         if (enCiudad) SalirCiudad();
         if (enCasino) SalirCasino();
         if (enPatio) SalirPatio();
@@ -122,6 +124,38 @@ public partial class Juego
         else if (f == Descanso_) { panel = Panel.Descanso; Sonar(sExito, 0.8f, 1); }
         else if (f == Derrota_) { panel = Panel.Derrota; Sonar(sZap, 0.8f, 0.4f); }
         else { panel = Panel.Victoria; Sonar(sExito, 1, 0.8f); }
+    }
+
+    // ---------- Pausa y listos en linea ----------
+    int pausas;
+    bool EnMenuPausa => panel == Panel.Menu || panel == Panel.Ajustes && volverAjustes == Panel.Menu || historia >= 0;
+    // Solo se detiene cuando todos los que juegan estan en pausa
+    bool Pausado => fase == Jugando_ && pausas >= Jugadores;
+
+    void ContarPausas()
+    {
+        pausas = EnMenuPausa ? 1 : 0;
+        foreach (var o in otros.Values) if (o.enPausa) pausas++;
+    }
+
+    bool EnGrupo => red != null && otros.Count > 0;
+    int Listos
+    {
+        get
+        {
+            int n = yo.listo ? 1 : 0;
+            foreach (var o in otros.Values) if (o.listo) n++;
+            return n;
+        }
+    }
+
+    // Anfitrion: la ronda empieza cuando estan todos
+    void RevisarListos()
+    {
+        if (esInvitado || !EnGrupo || fase != Descanso_ || Listos < Jugadores || EnCortina) return;
+        yo.listo = false;
+        foreach (var o in otros.Values) o.listo = false;
+        Transicion("Ronda " + ronda, EmpezarRonda);
     }
 
     // ---------- Ciudad ----------

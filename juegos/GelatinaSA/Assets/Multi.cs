@@ -166,7 +166,7 @@ public partial class Juego
                 }
                 switch (a[0])
                 {
-                    case "P": j.usando = a[5] == "1"; break;
+                    case "P": j.usando = a[5] == "1"; j.enPausa = a[6] == "1"; j.listo = fase == Descanso_ && a[7] == "1"; break;
                     case "G": Golpear(j, new Vector3(Lf(a[5]), 0, Lf(a[6]))); break;
                     case "A": Agarrar(j, int.Parse(a[5])); break;
                     case "D": Depositar(j, int.Parse(a[5])); break;
@@ -262,7 +262,7 @@ public partial class Juego
         if (red == null) return;
         if (!esInvitado && eventos.Length > 0) { red.Todos("V " + eventos); eventos.Length = 0; }
         if (Time.unscaledTime < tEnvio) return;
-        if (esInvitado) { tEnvio = Time.unscaledTime + 0.07f; red.Todos("P " + Donde() + " " + (yo.usando ? 1 : 0)); return; }
+        if (esInvitado) { tEnvio = Time.unscaledTime + 0.07f; red.Todos("P " + Donde() + " " + (yo.usando ? 1 : 0) + " " + (EnMenuPausa ? 1 : 0) + " " + (yo.listo ? 1 : 0)); return; }
         tEnvio = Time.unscaledTime + 0.085f;
         // Si la conexion va atrasada, mejor saltarse un estado que acumular demora
         if (otros.Count == 0 || red.Pendientes > 2) return;
@@ -290,14 +290,14 @@ public partial class Juego
             s.Append(j.con == null ? "" : j.con.clave).Append(',').Append(j.id).Append(',').Append(F(j.pos.x)).Append(',').Append(F(j.pos.z)).Append(',').Append(F(j.giro)).Append(',')
              .Append(j.herramienta).Append(',').Append(Limpio(j.nombre)).Append(',').Append(string.Join(".", n.Select(x => x.ToString()).ToArray())).Append(',')
              .Append(j.dinero.ToString("R")).Append(',').Append(j.usando ? 1 : 0).Append(',')
-             .Append(string.Join(".", mejoras.Where(u => u.personal).Select(u => (j == yo ? u.nivel : j.Nivel(u.id)).ToString()).ToArray())).Append(',').Append(j.atuendo).Append(',').Append(F(j.vida)).Append(';');
+             .Append(string.Join(".", mejoras.Where(u => u.personal).Select(u => (j == yo ? u.nivel : j.Nivel(u.id)).ToString()).ToArray())).Append(',').Append(j.atuendo).Append(',').Append(F(j.vida)).Append(',').Append((j == yo ? yo.listo : j.listo) ? 1 : 0).Append(';');
         }
         s.Append('~').Append(string.Join(",", trits.Select(t => t.cola.Count.ToString()).ToArray())).Append('~');
         foreach (var r in robots.Concat(cazadores))
             s.Append(cazadores.Contains(r) ? 1 : 0).Append(',').Append(F(r.t.position.x)).Append(',').Append(F(r.t.position.z)).Append(',').Append(F(r.t.eulerAngles.y)).Append(';');
         s.Append('~').Append(ronda).Append('~').Append(ciudad).Append('~').Append(F(tiempoJugado)).Append('~').Append(deuda.ToString("R")).Append('~').Append(prestado ? 1 : 0).Append('~').Append(quiebra ? 1 : 0).Append('~').Append(final_).Append('~').Append(patiosHechos + patiosFallados * 16).Append('~')
          .Append(string.Join("", modosRobot.Select(x => x.ToString()).ToArray())).Append(string.Join("", modosCaz.Select(x => x.ToString()).ToArray()));
-        s.Append('~').Append(F(hordaDesde));
+        s.Append('~').Append(F(hordaDesde)).Append('~').Append(pausas);
         red.Todos(Apretar(s.ToString()));
     }
 
@@ -323,6 +323,7 @@ public partial class Juego
         if (finalNuevo >= 0 && finalNuevo != final_) Conseguir(finalNuevo);
         final_ = finalNuevo;
         hordaDesde = Lf(p[19]);
+        pausas = int.Parse(p[20]);
         int patios = int.Parse(p[17]);
         patiosHechos = patios % 16;
         patiosFallados = patios / 16;
@@ -405,6 +406,7 @@ public partial class Juego
             if (!otros.TryGetValue(id, out var j)) { otros[id] = j = new Jugador { id = id, atuendo = ropa, avatar = ModeloAvatar(ropa), pos = pos }; j.avatar.position = pos; }
             if (j.atuendo != ropa) { j.atuendo = ropa; Revestir(j); }
             j.desde = j.avatar.position; j.meta = pos; j.tMeta = ahora;
+            j.listo = a[13] == "1";
             j.giro = Lf(a[4]); j.herramienta = int.Parse(a[5]); j.nombre = a[6]; j.dinero = plata; j.usando = a[9] == "1";
         }
         foreach (var id in otros.Keys.Where(k => !ids.Contains(k)).ToList()) { QuitarAvatar(otros[id]); otros.Remove(id); }

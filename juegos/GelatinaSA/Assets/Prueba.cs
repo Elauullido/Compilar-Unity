@@ -263,6 +263,9 @@ public partial class Juego
         }
         // Cada uno con su plata: el invitado se compra fuerza y solo baja la suya
         if (esInvitado && fase == Descanso_ && !hechas.Contains("compra")) { hechas.Add("compra"); PedirCompra(Mejora("fuerza")); }
+        // El invitado se marca listo: el anfitrion no, asi que la ronda no debe empezar
+        if (esInvitado && fase == Descanso_ && t > 37 && !hechas.Contains("listo")) { hechas.Add("listo"); Continuar(); }
+        if (!esInvitado && fase == Descanso_ && t > 39 && !hechas.Contains("cuenta-listos")) { hechas.Add("cuenta-listos"); Debug.Log("PRUEBA listos=" + Listos + " de " + Jugadores + " fase=" + fase); }
         Una("red-" + quien + "-descanso", fase == Descanso_ && t > 40);
         // El invitado se sale y vuelve a entrar: debe recuperar su fuerza y su plata
         if (esInvitado && !yaReconecto && hechas.Contains("red-invitado-descanso") && enFoto == 0)
