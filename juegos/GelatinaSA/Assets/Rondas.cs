@@ -37,7 +37,6 @@ public partial class Juego
         PrepararHorda();
         vistas21.Clear();
         manos.Clear();
-        estado21 = 0;
         EntrarFase(Jugando_);
     }
 
