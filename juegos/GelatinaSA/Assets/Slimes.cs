@@ -19,7 +19,7 @@ public partial class Juego
     }
 
     // Cada ronda las gelatinas aguantan mas
-    double DurezaRonda => (1 + 0.045 * (ronda - 1)) * Math.Pow(1.09, Math.Max(0, ronda - 16)) * (1 + 0.35 * (Jugadores - 1));
+    double DurezaRonda => (1 + 0.045 * (ronda - 1)) * Math.Pow(1.035, Math.Max(0, ronda - 16)) * (1 + 0.35 * (Jugadores - 1));
 
     // Cada ampliacion trae una especie nueva, que se mezcla con las de antes
     static int TiposCon(int sala) => Mathf.Min(NumTipos, 1 + sala);
