@@ -44,7 +44,7 @@ public partial class Juego
             foreach (float s in new[] { -1f, 1f })
             {
                 if (HayPiso2 && z > ZEscalera - 2 && z < ZArriba + 2) continue;
-                if (Mathf.Abs(z - 23.5f) < 2.6f || Mathf.Abs(z - 39.5f) < 2.6f) continue;
+                if (Mathf.Abs(z - 23.5f) < 2.6f || Mathf.Abs(z - 39.5f) < 2.6f || JuntoAPuerta(s, z)) continue;
                 var c = new Vector3(s * (mx - 0.62f), Altura(z), z);
                 var color = ColorBicho[(n * 2 + (s > 0 ? 1 : 0)) % NumTipos];
                 Cilindro(Oscuro, c + Vector3.up * 0.15f, 0.52f, 0.3f, sala);
@@ -68,7 +68,7 @@ public partial class Juego
         foreach (float s in new[] { -1f, 1f })
             for (float z = 11.5f; z < Mathf.Min(d, ZEscalera) - 1; z += 10)
             {
-                if (s < 0 && Mathf.Abs(z - ZPuerta) < 3) continue;
+                if (s < 0 && Mathf.Abs(z - ZPuerta) < 3 || JuntoAPuerta(s, z)) continue;
                 Caja(Oro, new Vector3(s * (mx - 0.05f), 2.3f, z), new Vector3(0.08f, 1.5f, 1.5f), sala, 0.03f, 1);
                 var e = Malla(Estampa(), Polera, new Vector3(s * (mx - 0.1f), 2.3f, z), sala, false);
                 e.localScale = new Vector3(1.3f, 1.3f, 1);
@@ -88,7 +88,7 @@ public partial class Juego
         for (float z = 12; z < d - 2; z += 14)
             foreach (float s in new[] { -1f, 1f })
             {
-                if (s < 0 && Mathf.Abs(z - ZPuerta) < 3) continue;
+                if (s < 0 && Mathf.Abs(z - ZPuerta) < 3 || JuntoAPuerta(s, z)) continue;
                 var p = new Vector3(s * (mx - 0.3f), Altura(z) + 0.95f, z);
                 Cilindro(Mat(Hex(0xd50000), Tex.Liso, 0.8f), p, 0.13f, 0.55f, sala);
                 Cilindro(Oscuro, p + Vector3.up * 0.34f, 0.05f, 0.14f, sala);

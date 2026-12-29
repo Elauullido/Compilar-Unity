@@ -10,11 +10,11 @@ public partial class Juego
 
     bool DisponibleH(int h) => h == 0 || h > 0 && h < IdArma.Length && Tiene(IdArma[h]);
 
-    float Cadencia(int h) => h == 3 ? 0.26f * Mathf.Pow(0.92f, N("espvel")) : h == 4 ? 0.95f * Mathf.Pow(0.9f, N("recarga")) : h == 5 ? 1.7f * Mathf.Pow(0.9f, N("mecha")) : Intervalo;
-    double DanoEspada => Dano * 0.7 * Math.Pow(1.3, N("filo"));
-    double DanoEscopeta => Dano * 2.2 * Math.Pow(1.3, N("calibre"));
-    double DanoBomba => Dano * 5 * Math.Pow(1.35, N("polvora"));
-    float RadioBomba => 2.8f + 0.35f * N("onda");
+    float Cadencia(int h) => h == 3 ? 0.45f * Mathf.Pow(0.93f, N("espvel")) : h == 4 ? 1.2f * Mathf.Pow(0.92f, N("recarga")) : h == 5 ? 4f * Mathf.Pow(0.93f, N("mecha")) : Intervalo;
+    double DanoEspada => Dano * 0.3 * Math.Pow(1.15, N("filo"));
+    double DanoEscopeta => Dano * 1.4 * Math.Pow(1.2, N("calibre"));
+    double DanoBomba => Dano * 2 * Math.Pow(1.18, N("polvora"));
+    float RadioBomba => 2f + 0.2f * N("onda");
 
     // Donde caera la bomba segun hacia donde mires
     Vector3 PuntoBomba()
@@ -27,7 +27,7 @@ public partial class Juego
     void Atacar()
     {
         int h = yo.herramienta;
-        if (enCiudad || enCasino || fase != Jugando_ || h == 1 || h == 2 || Time.time < tRepetirGolpe) return;
+        if (enCiudad || enCasino || enPatio || fase != Jugando_ || h == 1 || h == 2 || Time.time < tRepetirGolpe) return;
         tRepetirGolpe = Time.time + Cadencia(h);
         golpePendiente = 0;
         animGolpe = 1;
@@ -55,17 +55,16 @@ public partial class Juego
             double dano = DanoBomba;
             float radio = RadioBomba;
             if (Plano(meta, j.pos) > 12) meta = j.pos;
-            FxGolpe(j, h, meta, () => { for (int i = bichos.Count - 1; i >= 0; i--) if (i < bichos.Count && Plano(bichos[i].t.position, meta) < radio) Danar(bichos[i], dano); });
+            FxGolpe(j, h, meta, () => { foreach (var b in EnZona(meta, b => Plano(b.t.position, meta) < radio, 6)) Danar(b, dano); });
             return;
         }
         if (j != yo) FxGolpe(j, h, meta, null);
         else if (h == 4) Disparo(yo.pos, yo.giro);
         if (h == 3 || h == 4)
         {
-            float alcance = h == 3 ? 3f : 7.5f, angulo = h == 3 ? 65 : 22;
+            float alcance = h == 3 ? 2.6f : 7f, angulo = h == 3 ? 45 : 18;
             double dano = h == 3 ? DanoEspada : DanoEscopeta;
-            for (int i = bichos.Count - 1; i >= 0; i--)
-                if (i < bichos.Count && Plano(bichos[i].t.position, j.pos) < alcance && Angulo(j, bichos[i].t.position) < angulo) Danar(bichos[i], dano);
+            foreach (var b in EnZona(j.pos, b => Plano(b.t.position, j.pos) < alcance && Angulo(j, b.t.position) < angulo, h == 3 ? 3 : 4)) Danar(b, dano);
             return;
         }
         var objetivo = Apuntado(j, Alcance, 40);
@@ -80,6 +79,15 @@ public partial class Juego
         }
     }
 
+    // Las armas de zona solo alcanzan unas pocas a la vez, las mas cercanas
+    List<Bicho> EnZona(Vector3 centro, Func<Bicho, bool> dentro, int maximo)
+    {
+        var lista = bichos.FindAll(b => dentro(b));
+        lista.Sort((a, b) => Plano(a.t.position, centro).CompareTo(Plano(b.t.position, centro)));
+        if (lista.Count > maximo) lista.RemoveRange(maximo, lista.Count - maximo);
+        return lista;
+    }
+
     // El invitado ve el efecto al momento, sin esperar al anfitrion
     void PredecirGolpe(Vector3 meta)
     {
@@ -88,7 +96,7 @@ public partial class Juego
         if (h == 4) Disparo(yo.pos, yo.giro);
         if (h == 0) { var o = Apuntado(yo, Alcance, 40); if (o != null) o.dolor = 1; return; }
         foreach (var b in bichos)
-            if (Plano(b.t.position, yo.pos) < (h == 3 ? 3f : 7.5f) && Angulo(yo, b.t.position) < (h == 3 ? 65 : 22)) b.dolor = 1;
+            if (Plano(b.t.position, yo.pos) < (h == 3 ? 2.6f : 7f) && Angulo(yo, b.t.position) < (h == 3 ? 45 : 18)) b.dolor = 1;
     }
 
     // ---------- Efectos ----------

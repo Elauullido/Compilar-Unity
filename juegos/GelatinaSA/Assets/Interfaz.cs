@@ -15,8 +15,7 @@ public partial class Juego
     readonly Dictionary<string, Up> porId = new Dictionary<string, Up>();
     // Una categoria solo aparece cuando ya tienes esa herramienta o maquina
     static readonly string[][] Categorias = {
-        new[] { "comprar", "Comprar", "" }, new[] { "cebo", "Imán", "cebo" }, new[] { "mazo", "Mazo", "" }, new[] { "armas", "Más armas", "" }, new[] { "asp", "Aspiradora", "asp" },
-        new[] { "rayo", "Rayo Tesla", "rayo" }, new[] { "tu", "Tú", "" }, new[] { "trit", "Trituradora", "" },
+        new[] { "comprar", "Comprar", "" }, new[] { "armas", "Armas", "" }, new[] { "tu", "Tú", "" }, new[] { "objetos", "Objetos", "" }, new[] { "trit", "Trituradora", "" },
         new[] { "cinta", "Cinta", "cinta" }, new[] { "robot", "Recolector", "robot" }, new[] { "cazador", "Cazador", "cazador" },
         new[] { "pulidora", "Pulidora", "pulidora" }, new[] { "agujero", "Agujero", "" }, new[] { "granja", "Gelatinas", "" } };
 
@@ -26,12 +25,12 @@ public partial class Juego
     {
         if (mejoras.Count > 0) return;
         Objeto("reloj", "Más tiempo", "+15 s en cada ronda", 0, 200, 500, 1200, 3000, 8000, 20000, 50000, 120000);
-        Objeto("cebo", "Imán de gelatinas", "Las junta todas durante 10 s", 0, 1200);
+        Objeto("cebo", "Imán de gelatinas", "Junta las cercanas durante 5 s", 0, 1200);
         Objeto("asp", "Aspiradora", "Herramienta: chupa de lejos", 0, 400);
         Objeto("espada", "Espada", "Arma: tajos rápidos en abanico", 0, 900);
         Objeto("escopeta", "Escopeta de sal", "Arma: disparo en cono", 1, 7000);
         Objeto("bomba", "Bombas", "Arma: explotan en grupo", 2, 35000);
-        Objeto("sala", "Ampliar la nave", "Más espacio y gelatinas nuevas", 0, 300, 2500, 15000, 70000, 250000, 900000, 2500000);
+        Objeto("sala", "Ampliar la nave", "Más espacio y una especie nueva", 0, 300, 900, 2500, 6000, 15000, 30000, 60000, 110000, 180000, 300000, 500000, 750000, 1100000, 1700000, 2500000);
         Objeto("cinta", "Cinta", "Lleva los cubos al agujero sola", 0, 2000);
         Objeto("trit2", "Trituradora 2", "Otra máquina, más al fondo", 1, 3000);
         Objeto("hueco2", "Agujero 2", "Vende también al fondo", 1, 4000);
@@ -44,7 +43,10 @@ public partial class Juego
         A("mazo", "fuerza", "Fuerza", "Más daño por golpe", 45, 12, 1.5);
         A("mazo", "golpe", "Muñeca rápida", "Puedes golpear más seguido", 10, 30, 1.9);
         A("mazo", "tamano", "Mazo gigante", "Golpea a varias gelatinas", 8, 80, 2.4);
-        A("mazo", "auto", "Mazo automático", "Mantén pulsado para golpear", 1, 2500, 1);
+        A("tu", "auto", "Golpe continuo", "Mantén pulsado y se hace solo", 1, 2500, 1);
+        A("tu", "salud", "Salud", "+25 de vida máxima", 8, 150, 2);
+        A("objetos", "vendas", "Vendas", "Curan 50 de vida (tecla V o botón)", 5, 80, 1);
+        CrearRarezas();
         A("asp", "aspalcance", "Alcance", "Aspira desde más lejos", 8, 250, 2.0);
         A("asp", "aspboca", "Boca ancha", "Cono más grande", 6, 350, 2.2);
         A("asp", "aspfuerza", "Motor", "Aspira más rápido", 10, 200, 1.9);
@@ -53,9 +55,9 @@ public partial class Juego
         A("rayo", "rayocadena", "Arco en cadena", "Salta a otra gelatina", 5, 20000, 2.6);
         A("tu", "correr", "Zapatillas", "Corres más rápido", 10, 40, 2.0);
         A("tu", "mochila", "Mochila", "Cargas 4 más", 25, 20, 1.45);
-        A("tu", "manos", "Manos rápidas", "Recoger y tirar más rápido (E)", 10, 35, 1.9);
-        A("tu", "multi", "Agarre múltiple", "+1 cosa por cada vez", 4, 600, 6);
-        A("tu", "brazos", "Brazos largos", "Agarras desde más lejos", 6, 60, 2.3);
+        A("tu", "manos", "Manos rápidas", "Recoger y tirar más rápido (y aspirar)", 10, 35, 1.9);
+        A("tu", "multi", "Agarre múltiple", "+1 cosa cada vez, también al aspirar", 4, 600, 6);
+        A("tu", "brazos", "Brazos largos", "Agarras y aspiras desde más lejos", 6, 60, 2.3);
         A("trit", "trit", "Cuchillas", "Trituran más rápido", 14, 50, 1.75);
         A("trit", "doble", "Doble cubo", "+6% de sacar 2 cubos", 12, 250, 1.9);
         A("cinta", "cintavel", "Motor de cinta", "Cinta más rápida", 8, 2000, 2.1);
@@ -70,18 +72,22 @@ public partial class Juego
         A("granja", "poblacion", "Más gelatinas", "+2 gelatinas a la vez", 8, 70, 2.2);
         A("granja", "cria", "Criadero", "Aparecen más rápido", 10, 60, 2.0);
         A("granja", "oro", "Suerte dorada", "Más gelatinas doradas (x10)", 10, 250, 2.1);
-        A("cebo", "ceboradio", "Imán potente", "+2 m de alcance", 8, 700, 1.8);
-        A("cebo", "cebocarga", "Imán veloz", "-4 s de recarga", 6, 900, 2);
-        Arma("espada", "filo", "Espada afilada", "+30% de daño", 20, 600, 1.55);
+        A("cebo", "ceboradio", "Imán potente", "+0,7 m de alcance", 8, 700, 1.8);
+        A("cebo", "cebocarga", "Imán veloz", "-5 s de recarga", 6, 900, 2);
+        Arma("espada", "filo", "Espada afilada", "+15% de daño", 20, 600, 1.55);
         Arma("espada", "espvel", "Espada ligera", "Tajos más seguidos", 8, 500, 1.9);
-        Arma("escopeta", "calibre", "Sal gruesa", "+30% de daño", 20, 4000, 1.55);
+        Arma("escopeta", "calibre", "Sal gruesa", "+20% de daño", 20, 4000, 1.55);
         Arma("escopeta", "recarga", "Recarga rápida", "Disparas más seguido", 8, 4000, 1.9);
-        Arma("bomba", "polvora", "Pólvora", "+35% de daño", 20, 20000, 1.55);
+        Arma("bomba", "polvora", "Pólvora", "+18% de daño", 20, 20000, 1.55);
         Arma("bomba", "onda", "Onda expansiva", "Explosión más grande", 6, 18000, 2.2);
         Arma("bomba", "mecha", "Mecha corta", "Lanzas más seguido", 6, 18000, 2.2);
         // Armas y cuerpo son de cada jugador; la fabrica es de todos
         foreach (var u in mejoras)
-            u.personal = u.cat == "mazo" || u.cat == "armas" || u.cat == "asp" || u.cat == "rayo" || u.cat == "tu" || u.cat == "cebo" || u.id == "cebo" || Array.IndexOf(IdArma, u.id) > 0;
+        {
+            u.personal = u.cat == "mazo" || u.cat == "armas" || u.cat == "asp" || u.cat == "rayo" || u.cat == "tu" || u.cat == "cebo" || u.cat == "objetos" || u.id == "cebo" || Array.IndexOf(IdArma, u.id) > 0
+                || u.id == "guante" || u.id == "botas" || u.id == "escudo" || u.id == "vendaje";
+            if (u.cat == "asp" || u.cat == "rayo" || u.cat == "cebo") u.pide = u.cat;
+        }
     }
     void Arma(string pide, string id, string n, string d, int max, double c, double g)
     {
@@ -108,15 +114,21 @@ public partial class Juego
     }
 
     // Las mejoras se van desbloqueando al avanzar de ronda
-    static readonly int[] RondaSala = { 3, 7, 12, 18, 25, 32, 42 };
+    static readonly int[] RondaSala = { 2, 3, 5, 7, 9, 11, 14, 17, 20, 23, 26, 29, 32, 35, 38 };
     int Desbloqueo(Up u)
     {
+        if (u.cat == "objetos") return 1;
         if (u.id == "sala") return RondaSala[Math.Min(N(u.id), RondaSala.Length - 1)];
         if (u.cat == "comprar" || u.max == 1) return 1;
         return 2 + N(u.id) * 40 / u.max;
     }
 
-    double Coste(Up u) => u.CosteCon(N(u.id));
+    double Coste(Up u)
+    {
+        if (u.cat == "mercader") return Math.Max(100, Math.Floor(CuotaDe(ronda) * factorRareza[u.id]));
+        if (u.id == "vendas") return Math.Floor(Math.Max(80, CuotaDe(ronda) * 0.04));
+        return u.CosteCon(N(u.id));
+    }
 
     // Cada uno paga de su bolsillo
     bool Comprar(Up u, Jugador j = null)
@@ -125,7 +137,9 @@ public partial class Juego
         actual = j;
         try
         {
-            if (fase != Descanso_ && fase != Victoria_ || N(u.id) >= u.max || j.dinero < Coste(u) || !Abierta(u) || ronda < Desbloqueo(u)) return false;
+            int tope = u.id == "vendas" && Tiene("vendaje") ? 9 : u.max;
+            if (fase != Descanso_ && fase != Victoria_ || N(u.id) >= tope || j.dinero < Coste(u) || !Abierta(u) || ronda < Desbloqueo(u)) return false;
+            if (u.cat == "mercader" && !SeVende(u.id)) return false;
             j.dinero -= Coste(u);
             if (u.personal && j != yo) j.niveles[u.id] = j.Nivel(u.id) + 1;
             else u.nivel++;
@@ -133,7 +147,7 @@ public partial class Juego
             if (u.id == "sala")
             {
                 temblor = 0.5f;
-                Anunciar(u.nivel == SalaPiso2 ? "¡Se abrió el SEGUNDO PISO! Allá arriba hay gelatinas gigantes" : u.nivel > SalaPiso2 ? "¡El segundo piso creció!" : "¡Nave ampliada! Nuevas: " + string.Join(", ", NombreBicho, TiposCon(u.nivel) - 3, 3));
+                Anunciar(u.nivel == SalaPiso2 ? "¡Se abrió el SEGUNDO PISO! Allá arriba hay gelatinas gigantes" : u.nivel > SalaPiso2 ? "¡El segundo piso creció!" : "¡Nave ampliada! Especie nueva: " + NombreBicho[TiposCon(u.nivel) - 1]);
             }
             else if (u.cat == "comprar") Anunciar((u.personal && red != null ? j.nombre + " compró: " : "¡Nuevo: ") + u.nombre + "!");
         }
@@ -143,12 +157,16 @@ public partial class Juego
         return true;
     }
 
+    // Con la cuota lista se puede cerrar el dia antes (lo decide el anfitrion)
+    bool PuedeTerminar => !esInvitado && fase == Jugando_ && vendido >= Cuota && resta > 1 && !EnHorda;
+    void TerminarDia() { if (PuedeTerminar) TerminarRonda(); }
+
     string aviso = "";
     float avisoHasta;
     void Avisar(string s) { aviso = s; avisoHasta = Time.time + 4; }
 
     // ---------- Controles ----------
-    enum Panel { Ninguno, Inicio, Multi, Ajustes, Sala, Descanso, Tienda, Menu, Derrota, Victoria, Construir, Apuesta, Vestuario }
+    enum Panel { Ninguno, Inicio, Multi, Ajustes, Sala, Descanso, Tienda, Menu, Derrota, Victoria, Construir, Apuesta, Vestuario, Cartas, Vasos, Robots, Mercader }
     Panel panel = Panel.Ninguno;
     string categoria = "comprar";
     bool tactil;
@@ -158,7 +176,7 @@ public partial class Juego
     int dedo = -1, dedoMirar = -1, dedoGolpe = -1, dedoE = -1;
     string codigo = "";
 
-    static readonly Vector2 BotonGolpe = new Vector2(-135, 570), BotonE = new Vector2(-300, 618), BotonIman = new Vector2(-135, 420);
+    static readonly Vector2 BotonGolpe = new Vector2(-135, 570), BotonE = new Vector2(-300, 618), BotonIman = new Vector2(-135, 420), BotonVenda = new Vector2(-135, 300), BotonTerminar = new Vector2(-135, 190);
 
     void CambiarHerramienta(int h)
     {
@@ -217,6 +235,8 @@ public partial class Juego
         if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) y += 1;
         direccion = new Vector2(x, y);
         if (Input.GetKeyDown(KeyCode.Q)) UsarIman();
+        if (Input.GetKeyDown(KeyCode.V)) UsarVendas();
+        if (Input.GetKeyDown(KeyCode.T)) TerminarDia();
         if (tactil) Tocar();
         if (golpePendiente > 0) { golpePendiente -= dt; Atacar(); }
     }
@@ -224,7 +244,8 @@ public partial class Juego
     void Escape()
     {
         if (enCiudad) { if (panel == Panel.Construir) panel = Panel.Ninguno; else Transicion("De vuelta a la fábrica", SalirCiudad); }
-        else if (panel == Panel.Apuesta || panel == Panel.Vestuario) panel = Panel.Ninguno;
+        else if (panel == Panel.Apuesta || panel == Panel.Vestuario || panel == Panel.Cartas || panel == Panel.Vasos || panel == Panel.Robots) panel = Panel.Ninguno;
+        else if (panel == Panel.Mercader) panel = Panel.Descanso;
         else if (panel == Panel.Tienda) panel = fase == Victoria_ ? Panel.Victoria : Panel.Descanso;
         else if (panel == Panel.Ajustes) panel = volverAjustes;
         else if (panel == Panel.Multi) panel = Panel.Inicio;
@@ -243,6 +264,8 @@ public partial class Juego
             {
                 if (!enCiudad && Vector2.Distance(p, new Vector2(W + BotonGolpe.x, BotonGolpe.y)) < 82) { dedoGolpe = t.fingerId; mirarAntes = t.position; golpePendiente = 0.25f; }
                 else if (Tiene("cebo") && !enCiudad && Vector2.Distance(p, new Vector2(W + BotonIman.x, BotonIman.y)) < 56) UsarIman();
+                else if (porId["vendas"].nivel > 0 && !enCiudad && Vector2.Distance(p, new Vector2(W + BotonVenda.x, BotonVenda.y)) < 50) UsarVendas();
+                else if (PuedeTerminar && Vector2.Distance(p, new Vector2(W + BotonTerminar.x, BotonTerminar.y)) < 56) TerminarDia();
                 else if (Vector2.Distance(p, new Vector2(W + BotonE.x, BotonE.y)) < 68) { dedoE = t.fingerId; TeclaE(true); }
                 else if (!SobreInterfaz(p))
                 {
@@ -311,8 +334,11 @@ public partial class Juego
         objTipo = 0; objTexto = ""; objBoton = "E";
         if (enCiudad) { if (parcela >= 0) { objTipo = 3; objBoton = "CONSTRUIR"; } return; }
         if (fase != Jugando_) return;
+        if (enPatio) { ObjetivoPatio(); return; }
         if (enCasino)
         {
+            if (Plano(PosMesaCartas, yo.pos) < 2.4f && Angulo(yo, PosMesaCartas) < 50) { objTipo = 7; objBoton = "JUGAR"; objTexto = "Jugar blackjack"; return; }
+            if (Plano(PosMesaVasos, yo.pos) < 2.4f && Angulo(yo, PosMesaVasos) < 50) { objTipo = 8; objBoton = "JUGAR"; objTexto = "Jugar a los 3 vasos"; return; }
             foreach (var m in tragamonedas)
                 if (m.gameObject.activeSelf && Plano(m.position, yo.pos) < 2.3f && Angulo(yo, m.position) < 45) { objTipo = 5; objBoton = "APOSTAR"; objTexto = "Jugar en la tragamonedas"; return; }
             if (Plano(CasinoCentro, yo.pos) < 2.4f && Angulo(yo, CasinoCentro) < 60) { objTipo = 4; objBoton = "SALIR"; objTexto = "Volver a la fábrica"; }
@@ -320,6 +346,9 @@ public partial class Juego
         }
         if (Plano(PosPuerta, yo.pos) < 2.6f && Angulo(yo, PosPuerta) < 45) { objTipo = 4; objBoton = "ENTRAR"; objTexto = "Entrar al casino"; return; }
         if (Plano(PosVestuario, yo.pos) < 2.8f && Angulo(yo, PosVestuario + Vector3.right * 2) < 55) { objTipo = 6; objBoton = "ROPA"; objTexto = "Cambiarte de ropa"; return; }
+        if (NumRobots + NumCazadores > 0 && Plano(PosConsola, yo.pos) < 2.6f && Angulo(yo, PosConsola) < 50) { objTipo = 9; objBoton = "ROBOTS"; objTexto = "Dar tareas a los robots"; return; }
+        int puerta = PuertaActiva;
+        if (puerta >= 0 && Plano(PosPuertaPatio(puerta), yo.pos) < 2.6f && Angulo(yo, PosPuertaPatio(puerta)) < 50) { objTipo = 10; objBoton = "ENTRAR"; objTexto = NombrePatio[puerta] + " (hasta el día " + PlazoPatio(puerta) + ")"; return; }
         Cosa cosa = null;
         float mejorCosa = 30;
         foreach (var c in Recogibles())
@@ -358,6 +387,11 @@ public partial class Juego
         else if (objTipo == 4) { if (nueva) Transicion(enCasino ? "De vuelta a la fábrica" : "Casino", () => { if (enCasino) SalirCasino(); else if (fase == Jugando_) EntrarCasino(); }); }
         else if (objTipo == 6) { if (nueva) panel = Panel.Vestuario; }
         else if (objTipo == 5) { if (nueva) { panel = Panel.Apuesta; girando = -10; } }
+        else if (objTipo == 7) { if (nueva) panel = Panel.Cartas; }
+        else if (objTipo == 8) { if (nueva) { panel = Panel.Vasos; vasosDesde = -1000; } }
+        else if (objTipo == 9) { if (nueva) panel = Panel.Robots; }
+        else if (objTipo == 10) { if (nueva) Transicion(NombrePatio[PuertaActiva], () => { if (fase == Jugando_) EntrarPatio(); }); }
+        else if (objTipo == 11) { if (nueva) UsarPatio(); }
         else if (objTipo == 1) PedirAgarrar(objId);
         else PedirDepositar(objId);
     }
@@ -459,6 +493,8 @@ public partial class Juego
         PlayerPrefs.SetInt("v4_ronda", fase == Derrota_ ? 1 : ronda);
         PlayerPrefs.SetInt("v4_mejor", mejorRonda);
         PlayerPrefs.SetString("v4_ciudad", new string(ciudad));
+        PlayerPrefs.SetInt("v4_patios", fase == Derrota_ ? 0 : patiosHechos + patiosFallados * 16);
+        PlayerPrefs.SetString("v4_modos", string.Join("", Array.ConvertAll(modosRobot, x => x.ToString())) + string.Join("", Array.ConvertAll(modosCaz, x => x.ToString())));
         PlayerPrefs.SetString("v4_deuda", (fase == Derrota_ ? 0 : deuda).ToString("R"));
         PlayerPrefs.SetInt("v4_prestado", fase != Derrota_ && prestado ? 1 : 0);
         foreach (var u in mejoras) PlayerPrefs.SetInt("v4_up_" + u.id, fase == Derrota_ ? 0 : u.nivel);
@@ -481,6 +517,11 @@ public partial class Juego
         var guardada = PlayerPrefs.GetString("v4_ciudad", "");
         if (guardada.Length == 25) guardada.CopyTo(0, ciudad, 0, 25);
         foreach (var u in mejoras) u.nivel = PlayerPrefs.GetInt("v4_up_" + u.id, 0);
+        int patios = PlayerPrefs.GetInt("v4_patios", 0);
+        patiosHechos = patios % 16;
+        patiosFallados = patios / 16;
+        var modos = PlayerPrefs.GetString("v4_modos", "");
+        for (int i = 0; i < modos.Length && i < 11; i++) { if (i < 6) modosRobot[i] = modos[i] - '0'; else modosCaz[i - 6] = modos[i] - '0'; }
     }
 
     bool muerto;

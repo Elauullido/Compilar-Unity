@@ -19,11 +19,11 @@ public partial class Juego
     }
 
     // Cada ronda las gelatinas aguantan mas
-    double DurezaRonda => (1 + 0.045 * (ronda - 1)) * (1 + 0.35 * (Jugadores - 1));
+    double DurezaRonda => (1 + 0.045 * (ronda - 1)) * Math.Pow(1.09, Math.Max(0, ronda - 16)) * (1 + 0.35 * (Jugadores - 1));
 
-    // Cada ampliacion trae tres tipos nuevos, que se mezclan con los de antes
-    static int TiposCon(int sala) => Mathf.Min(NumTipos, 1 + sala * 3);
-    int MaxBichos => Mathf.Min(80, 16 + 8 * nivelSala + 2 * N("poblacion"));
+    // Cada ampliacion trae una especie nueva, que se mezcla con las de antes
+    static int TiposCon(int sala) => Mathf.Min(NumTipos, 1 + sala);
+    int MaxBichos => Mathf.Min(80, 16 + 4 * nivelSala + 2 * N("poblacion"));
     float tAparece;
 
     Vector3 Dentro(Vector3 p)
@@ -58,12 +58,13 @@ public partial class Juego
     void Aparecer(float dt)
     {
         tAparece += dt;
-        float cada = Reaparicion / (nivelSala + 1) / (bichos.Count < MaxBichos / 2 ? 3 : 1);
+        float cada = Reaparicion / (nivelSala * 0.5f + 1) / (EnHorda ? 1.6f : 1) / (bichos.Count < MaxBichos / 2 ? 3 : 1);
         if (bichos.Count >= MaxBichos || tAparece < cada || suelo.Count >= 90) return;
         tAparece = 0;
         var p = PuntoAzar();
         // En el segundo piso salen gigantes: aguantan 6 veces mas y valen 6 veces mas
-        CrearBicho(TipoAzar(), UnityEngine.Random.value < ProbOro, p, siguienteId++, HayPiso2 && p.z > ZArriba);
+        var nueva = CrearBicho(TipoAzar(), UnityEngine.Random.value < ProbOro, p, siguienteId++, HayPiso2 && p.z > ZArriba);
+        nueva.busca = !EnHorda && UnityEngine.Random.value < 0.1f;
     }
 
     int TipoAzar()
@@ -71,7 +72,7 @@ public partial class Juego
         int tipos = TiposCon(nivelSala), verdes = 0;
         foreach (var b in bichos) if (b.tipo == 0) verdes++;
         // La verde sale siempre
-        if (verdes < 4) return 0;
+        if (verdes < 3) return 0;
         float total = 0;
         for (int i = 0; i < tipos; i++) total += Peso(i, tipos);
         float r = UnityEngine.Random.value * total;
@@ -79,20 +80,20 @@ public partial class Juego
         return 0;
     }
 
-    // Las mas nuevas salen mas seguido
-    static float Peso(int i, int tipos) => i == 0 ? 2.5f : i >= tipos - 3 ? 1.6f : i >= tipos - 6 ? 1f : 0.5f;
+    // La especie mas nueva sale mas seguido
+    static float Peso(int i, int tipos) => i == tipos - 1 ? 2.5f : i == 0 ? 1.8f : i >= tipos - 4 ? 1.3f : 0.6f;
 
     // ---------- Iman de gelatinas ----------
-    const float DuraIman = 10;
+    const float DuraIman = 5;
     class Iman { public Vector3 pos; public float fin, radio; public Transform t; }
     readonly List<Iman> imanes = new List<Iman>();
     float imanListo;
-    float RadioIman => 12 + 2 * N("ceboradio");
-    float RecargaIman => 40 - 4 * N("cebocarga");
+    float RadioIman => 6 + 0.7f * N("ceboradio");
+    float RecargaIman => 90 - 5 * N("cebocarga");
 
     void UsarIman()
     {
-        if (!Tiene("cebo") || fase != Jugando_ || enCiudad || enCasino || Time.time < imanListo) return;
+        if (!Tiene("cebo") || fase != Jugando_ || enCiudad || enCasino || enPatio || Time.time < imanListo) return;
         imanListo = Time.time + RecargaIman;
         Sonar(sZap, 0.8f, 1.6f);
         if (esInvitado) red.Todos("Q " + Donde());
@@ -143,7 +144,7 @@ public partial class Juego
             float d = Plano(b.t.position, m.pos);
             if (d > m.radio) continue;
             var sitio = m.pos + Quaternion.Euler(0, b.id * 137.5f, 0) * Vector3.forward * (0.8f + b.id % 5 * 0.45f);
-            b.t.position = Vector3.MoveTowards(b.t.position, Dentro(sitio), dt * 6);
+            b.t.position = Vector3.MoveTowards(b.t.position, Dentro(sitio), dt * 3);
             b.meta = b.t.position;
             return true;
         }
@@ -243,14 +244,16 @@ public partial class Juego
 
         // Nucleo opaco y cara
         if (nucleoNormal) Bola(nucleo, new Vector3(0, 0.32f, 0.04f), new Vector3(0.6f, 0.45f, 0.6f), cuerpo);
+        var pupilas = Grupo("Pupilas", Vector3.zero, cuerpo);
+        pupilas.localPosition = Vector3.zero;
         foreach (float x in new[] { -0.2f, 0.2f })
         {
             Bola(Blanco, new Vector3(x, ojoY, ojoZ), new Vector3(0.27f, 0.31f, 0.18f), cuerpo);
-            Bola(Negro, new Vector3(x * 0.92f, ojoY - 0.01f, ojoZ - 0.08f), new Vector3(0.14f, 0.18f, 0.07f), cuerpo);
+            Bola(Negro, new Vector3(x * 0.92f, ojoY - 0.01f, ojoZ - 0.08f), new Vector3(0.14f, 0.18f, 0.07f), pupilas);
             Bola(Brillante(Color.white), new Vector3(x * 0.92f + 0.035f, ojoY + 0.04f, ojoZ - 0.12f), Vector3.one * 0.045f, cuerpo);
             Bola(solido, new Vector3(x * 0.75f, 0.06f, -0.45f), new Vector3(0.28f, 0.13f, 0.3f), cuerpo);
         }
-        if (boca) Malla(Toro(0.09f, 0.022f), Negro, new Vector3(0, ojoY - 0.23f, ojoZ - 0.14f), cuerpo).localRotation = Rot(90, 0, 0);
+        CrearCaras(cuerpo, ojoY, ojoZ, boca);
 
         Adornos(tipo, cuerpo);
         if (oro)

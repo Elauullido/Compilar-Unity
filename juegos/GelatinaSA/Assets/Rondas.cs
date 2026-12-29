@@ -21,14 +21,21 @@ public partial class Juego
     bool enCiudad;
 
     // Con mas gente la cuota sube, porque cada uno cobra el total
-    double Cuota => Math.Round(Cuotas[Mathf.Clamp(ronda, 1, RondaFinal) - 1] * Math.Pow(1.12, Math.Max(0, ronda - RondaFinal)) * (1 + 0.7 * (Jugadores - 1)));
-    float DuracionRonda => 150 + 15 * N("reloj") + 3 * Mathf.Min(10, Edificios(5));
+    // Como la cuota se paga de la plata de todos, es mas baja que lo que se alcanza a vender
+    double CuotaDe(int r) => Math.Round(Cuotas[Mathf.Clamp(r, 1, RondaFinal) - 1] * Mathf.Clamp(0.4f + (r - 16) * 0.025f, 0.4f, 0.65f) * Math.Pow(1.12, Math.Max(0, r - RondaFinal)) * (1 + 0.7 * (Jugadores - 1)));
+    double Cuota => CuotaDe(ronda);
+    float DuracionRonda => 100 + 12 * N("reloj") + 3 * Mathf.Min(10, Edificios(5)) + (Tiene("arena") ? 40 : 0);
+    // Lo que puso cada uno al terminar el ultimo dia
+    double ParteCuota => Math.Ceiling(CuotaDe(ronda - 1) / Jugadores);
 
     // ---------- Fases ----------
     void EmpezarRonda()
     {
         resta = DuracionRonda;
         vendido = 0;
+        CurarATodos();
+        manos.Clear();
+        estado21 = 0;
         EntrarFase(Jugando_);
     }
 
@@ -36,6 +43,11 @@ public partial class Juego
     {
         if (vendido >= Cuota)
         {
+            // La cuota se reparte entre los que juegan
+            double parte = Math.Ceiling(Cuota / Jugadores);
+            foreach (var j in Todos()) j.dinero = Math.Max(0, j.dinero - parte);
+            RevisarPatios(ronda);
+            porId["arena"].nivel = porId["pocion"].nivel = 0;
             bool final = ronda == RondaFinal && !ganado;
             if (final) { ganado = true; final_ = -1; }
             ronda++;
@@ -54,6 +66,9 @@ public partial class Juego
         tiempoJugado = 0;
         ronda = 1;
         ganado = false;
+        patiosHechos = patiosFallados = 0;
+        Array.Clear(modosRobot, 0, modosRobot.Length);
+        Array.Clear(modosCaz, 0, modosCaz.Length);
         deuda = 0;
         prestado = quiebra = false;
         foreach (var u in mejoras) u.nivel = 0;
@@ -92,6 +107,7 @@ public partial class Juego
         fase = f;
         if (enCiudad) SalirCiudad();
         if (enCasino) SalirCasino();
+        if (enPatio) SalirPatio();
         if (f == Jugando_)
         {
             panel = Panel.Ninguno;

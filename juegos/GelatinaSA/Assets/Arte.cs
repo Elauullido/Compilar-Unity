@@ -610,7 +610,7 @@ public partial class Juego
             Cilindro(Mat(Hex(0xb0682f), Tex.Metal, 0.6f, 0.7f), new Vector3(s * (mx - 0.22f), 3.5f, d / 2), 0.1f, d, sala).localRotation = Rot(90, 0, 0);
             for (float z = 4; z < d - 1; z += 5)
             {
-                if (s < 0 && Mathf.Abs(z - ZPuerta) < 2) continue;
+                if (s < 0 && Mathf.Abs(z - ZPuerta) < 2 || JuntoAPuerta(s, z)) continue;
                 Caja(Oscuro, new Vector3(s * (mx - 0.02f), 2.4f, z), new Vector3(0.08f, 1.3f, 1.9f), sala);
                 Caja(Brillante(Hex(0x8fc8f5), 0.65f), new Vector3(s * (mx - 0.07f), 2.4f, z), new Vector3(0.03f, 1.1f, 1.7f), sala, 0);
                 Caja(Oscuro, new Vector3(s * (mx - 0.1f), 2.4f, z), new Vector3(0.03f, 1.1f, 0.07f), sala, 0);
@@ -646,6 +646,13 @@ public partial class Juego
             var barril = c + new Vector3(-s * 1.1f, 0.55f, 0.1f);
             Cilindro(Mat(s > 0 ? Hex(0x1565c0) : Hex(0xc62828), Tex.Metal, 0.5f, 0.4f), barril, 0.4f, 1.1f, sala);
             foreach (float y in new[] { -0.3f, 0.3f }) Malla(Toro(0.41f, 0.025f), Acero, barril + Vector3.up * y, sala);
+        }
+        int puerta = PuertaActiva;
+        puertaDibujada = puerta;
+        if (puerta >= 0)
+        {
+            var p = PosPuertaPatio(puerta);
+            ModeloPuerta(sala, LadoPuerta(puerta) * (mx - 0.1f), p.z, -90 * LadoPuerta(puerta));
         }
         ModeloVestuario(mx);
         Decorar(w, d, alto);

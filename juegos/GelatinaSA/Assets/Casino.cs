@@ -63,6 +63,7 @@ public partial class Juego
             l.type = LightType.Point; l.range = 12; l.intensity = 0.8f; l.color = Hex(x < 0 ? 0xffa0d0 : 0x9fd8ff);
         }
         ModeloPuerta(c, 0, 0.05f, 0);
+        CrearMesas();
     }
 
     Transform ModeloTragamonedas(int i)
@@ -105,6 +106,7 @@ public partial class Juego
     {
         var d = p - CasinoCentro;
         if (Mathf.Abs(d.x) > 7.4f || d.z < 0.6f || d.z > 9.4f) return false;
+        if (Plano(p, PosMesaCartas) < 1.35f || Plano(p, PosMesaVasos) < 1.35f) return false;
         foreach (var m in tragamonedas) if (m.gameObject.activeSelf && Mathf.Abs(p.x - m.position.x) < 1.05f && Mathf.Abs(p.z - m.position.z) < 0.9f) return false;
         return true;
     }
@@ -143,8 +145,26 @@ public partial class Juego
         if (j.dinero < bet) return;
         j.tApuesta = Time.time + 2;
         j.dinero -= bet;
-        int a = UnityEngine.Random.Range(0, 5), b = UnityEngine.Random.Range(0, 5), c = UnityEngine.Random.Range(0, 5);
-        double premio = a == b && b == c ? bet * (a == 4 ? 25 : 8) : a == b || a == c || b == c ? bet : 0;
+        // Se sortea primero el resultado y despues los dibujos
+        float azar = UnityEngine.Random.value;
+        int a, b, c;
+        double premio;
+        if (azar < 0.01f) { a = b = c = 4; premio = bet * 12; }
+        else if (azar < 0.10f) { a = b = c = UnityEngine.Random.Range(0, 4); premio = bet * 3; }
+        else if (azar < 0.45f)
+        {
+            a = b = UnityEngine.Random.Range(0, 5);
+            c = (a + UnityEngine.Random.Range(1, 5)) % 5;
+            if (UnityEngine.Random.value < 0.5f) { int x = c; c = b; b = x; }
+            premio = Math.Floor(bet * 1.6);
+        }
+        else
+        {
+            a = UnityEngine.Random.Range(0, 5);
+            b = (a + UnityEngine.Random.Range(1, 3)) % 5;
+            c = (a + UnityEngine.Random.Range(3, 5)) % 5;
+            premio = 0;
+        }
         pagos.Add((Time.time + 1.8f, j, premio));
         Evento("r " + j.id + " " + a + " " + b + " " + c + " " + bet.ToString("R") + " " + premio.ToString("R"));
         if (j == yo) GirarRodillos(a, b, c, bet, premio);
@@ -179,7 +199,7 @@ public partial class Juego
             Carta(f, Crema, 18);
             GUI.DrawTexture(new Rect(f.x + 14, f.y + 19 + (quieto ? 0 : Mathf.Sin(Time.time * 40 + i) * 10), 112, 112), iconos[s == 4 ? 111 : s * 2]);
         }
-        string texto = !parado ? "Girando..." : girando < 0 ? "Elige cuánto apostar" : ganancia > apostado ? "¡GANASTE $" + Num(ganancia) + "!" : ganancia > 0 ? "Recuperas tu apuesta" : "Perdiste $" + Num(apostado);
+        string texto = !parado ? "Girando..." : girando < 0 ? "Elige cuánto apostar" : ganancia > 0 ? "¡GANASTE $" + Num(ganancia) + "!" : "Perdiste $" + Num(apostado);
         Titular(new Rect(r.x, r.y + 232, r.width, 46), texto, 32, parado && ganancia > apostado ? Lima : Dorado);
         for (int i = 0; i < 3; i++)
         {
@@ -188,7 +208,7 @@ public partial class Juego
             if (Boton(f, "$" + Num(bet), i == 0 ? Cielo : i == 1 ? Morado : Naranja, -1, parado && dinero >= bet)) PedirApuesta(i);
             Texto(new Rect(f.x, f.yMax + 4, f.width, 22), Mathf.RoundToInt(Fracciones[i] * 100) + "% de tu dinero", 15, Apagado);
         }
-        Texto(new Rect(r.x, r.y + 402, r.width, 24), "3 doradas: x25  ·  3 iguales: x8  ·  2 iguales: recuperas la apuesta", 17, Crema);
+        Texto(new Rect(r.x, r.y + 402, r.width, 24), "3 doradas: x12  ·  3 iguales: x3  ·  2 iguales: x1,6", 17, Crema);
         Texto(new Rect(r.x, r.y + 428, r.width, 22), "Dinero del juego. A la larga la casa gana. Lo ganado no suma a la cuota.", 15, Apagado);
         if (Boton(new Rect(W / 2 - 110, r.yMax - 72, 220, 56), "Levantarse", Gris, (int)Ico.Atras)) panel = Panel.Ninguno;
     }

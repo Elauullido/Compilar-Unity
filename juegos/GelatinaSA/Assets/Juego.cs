@@ -7,14 +7,14 @@ using UnityEngine;
 // El anfitrion (o el jugador solo) simula el mundo; los invitados mandan acciones (Multi.cs).
 public partial class Juego : MonoBehaviour
 {
-    class Bicho { public bool gigante; public int id, tipo; public Transform t, cuerpo; public bool oro; public double hp, max; public Vector3 meta, desde; public float salto, dolor, tMeta; }
+    class Bicho { public bool gigante; public int id, tipo; public Transform t, cuerpo; public bool oro, fusion, busca; public Bicho pareja; public int animo; public float yaw, tMuerde; public double hp, max; public Vector3 meta, desde; public float salto, dolor, tMeta; }
     class Cosa { public int id, tipo; public Transform t; public bool cubo, oro, reservada, volando; public double valor; public Vector3 destino; public int dueno = -1; }
     class Jugador
     {
         public int id, herramienta; public string nombre = ""; public Vector3 pos = new Vector3(0, 0, 1.8f), meta; public float giro;
         public readonly List<Cosa> carga = new List<Cosa>(); public readonly int[] cuenta = new int[NumTipos * 2]; public float tIman; public string uid = ""; public int atuendo;
         public float tGolpe, tAgarre, tAspira, tApuesta; public bool usando; public Transform avatar; public Red.Conexion con;
-        public double dinero;
+        public double dinero; public float vida = 100;
         // Las mejoras propias de cada invitado (las del jugador local viven en la lista de mejoras)
         public readonly Dictionary<string, int> niveles = new Dictionary<string, int>();
         public int Nivel(string id) => niveles.TryGetValue(id, out var n) ? n : 0;
@@ -34,8 +34,8 @@ public partial class Juego : MonoBehaviour
 
     // Las franjas de los lados son para maquinas: ahi no salen gelatinas
     const float Franja = 6;
-    static readonly float[] Anchos = { 30, 36, 42, 48, 54, 60, 60, 60 };
-    static readonly float[] Fondos = { 19, 28, 36, 44, 52, 60, 86, 100 };
+    static readonly float[] Anchos = { 30, 33, 36, 39, 42, 45, 48, 51, 54, 57, 60, 60, 60, 60, 60, 60 };
+    static readonly float[] Fondos = { 19, 28, 36, 44, 47, 50, 53, 56, 58, 60, 86, 89, 92, 95, 98, 100 };
 
     static readonly Vector3 PosTienda = new Vector3(-3.6f, 0, 0.85f);
     static readonly Vector3 PosChancho = new Vector3(5.3f, 0, 1.9f);
@@ -86,7 +86,7 @@ public partial class Juego : MonoBehaviour
     double Dano => (1 + N("fuerza")) * Math.Pow(1.25, N("fuerza"));
     float Intervalo => 0.5f * Mathf.Pow(0.93f, N("golpe"));
     float Alcance => 2.6f + 0.15f * N("tamano");
-    float Velocidad => 5.2f + 0.5f * N("correr");
+    float Velocidad => (5.2f + 0.5f * N("correr")) * (Tiene("botas") ? 1.2f : 1);
     int Capacidad => 10 + 4 * N("mochila") + Edificios(1);
     float Brazos => 2.6f + 0.45f * N("brazos");
     float CadaAgarre => 0.42f * Mathf.Pow(0.85f, N("manos"));
@@ -235,6 +235,8 @@ public partial class Juego : MonoBehaviour
                 UsarHerramientas(dt);
                 Fabrica(dt);
                 Robots(dt);
+                Salud(dt);
+                Guantes(dt);
                 if (resta <= 0) TerminarRonda();
             }
             Enviar();
@@ -248,6 +250,8 @@ public partial class Juego : MonoBehaviour
         AnimarVestuario();
         AnimarEscaparate();
         AnimarBichos(dt);
+        AnimarPuertas(dt);
+        AnimarConsola();
         AnimarMano(dt);
         AnimarFabrica(dt);
         AnimarJugadores(dt);
@@ -260,11 +264,13 @@ public partial class Juego : MonoBehaviour
     {
         if (enCiudad) return TransitableCiudad(p);
         if (enCasino) return TransitableCasino(p);
+        if (enPatio) return TransitablePatio(p);
         if (Mathf.Abs(p.x) > Ancho / 2 - 0.55f || p.z < 0.55f || p.z > Largo - 0.55f) return false;
         foreach (var t in trits) if (Activa(t) && Mathf.Abs(p.x - t.pos.x) < 1.75f && Mathf.Abs(p.z - t.pos.z) < 1.35f) return false;
         foreach (var h in huecos) if (Activo(h) && Plano(p, h.pos) < 1.8f) return false;
         if (Mathf.Abs(p.x - PosTienda.x) < 1.6f && Mathf.Abs(p.z - PosTienda.z) < 0.85f) return false;
         if (Plano(p, PosChancho) < 1.3f) return false;
+        if (NumRobots + NumCazadores > 0 && Mathf.Abs(p.x - PosConsola.x) < 1.2f && p.z < 1.5f) return false;
         // Casilleros y banca de los vestuarios
         if (p.x > Ancho / 2 - 1.85f && p.z > 1.8f && p.z < 7.2f) return false;
         return true;
@@ -284,12 +290,12 @@ public partial class Juego : MonoBehaviour
         if (Transitable(yo.pos + new Vector3(avance.x, 0, 0))) yo.pos.x += avance.x;
         if (Transitable(yo.pos + new Vector3(0, 0, avance.z))) yo.pos.z += avance.z;
         if (d.sqrMagnitude > 0.01f) paso += dt * Velocidad * 1.7f;
-        if (!enCiudad && !enCasino) yo.pos.y = Altura(yo.pos.z);
+        if (!enCiudad && !enCasino && !enPatio) yo.pos.y = Altura(yo.pos.z);
     }
 
     void Camara(float dt)
     {
-        mano.gameObject.SetActive(jugando && !enCiudad && !enCasino && fase == Jugando_);
+        mano.gameObject.SetActive(jugando && !enCiudad && !enCasino && !enPatio && fase == Jugando_);
         if (!jugando)
         {
             // En el menu la camara mira el escaparate, que queda a la derecha
@@ -315,6 +321,7 @@ public partial class Juego : MonoBehaviour
         var b = new Bicho { id = id, tipo = z, oro = oro, gigante = gigante };
         pos = EnSuelo(pos);
         b.max = b.hp = VidaBicho[z] * (oro ? 2 : 1) * (gigante ? 6 : 1) * DurezaRonda;
+        b.animo = 0;
         b.t = Grupo("Bicho", pos);
         b.t.localScale = Vector3.one * (0.95f + z * 0.045f) * (gigante ? 1.6f : 1);
         b.meta = pos;
@@ -322,25 +329,6 @@ public partial class Juego : MonoBehaviour
         b.cuerpo = ModeloBicho(z, oro, b.t);
         bichos.Add(b);
         return b;
-    }
-
-    void AnimarBichos(float dt)
-    {
-        foreach (var b in bichos)
-        {
-            b.salto += dt * 3.2f;
-            if (b.salto > Mathf.PI * 2) { b.salto -= Mathf.PI * 2; if (!esInvitado) b.meta = EnSuelo(Paseo(b.t.position)); }
-            float h = Mathf.Max(0, Mathf.Sin(b.salto));
-            if (esInvitado) b.t.position = Vector3.Lerp(b.desde, b.meta, Tramo(b.tMeta));
-            else if (!Atraer(b, dt) && h > 0) b.t.position = Vector3.MoveTowards(b.t.position, b.meta, dt * 1.1f);
-            Nivelar(b.t);
-            var mira = b.t.position - yo.pos; mira.y = 0;
-            if (mira.sqrMagnitude > 0.01f) b.t.rotation = Quaternion.Slerp(b.t.rotation, Quaternion.LookRotation(mira), dt * 3);
-            b.dolor = Mathf.Max(0, b.dolor - dt * 4);
-            b.cuerpo.localPosition = new Vector3(0, h * 0.4f, 0);
-            float k = b.dolor * 0.4f + (h > 0 ? -h * 0.12f : Mathf.Sin(b.salto * 4) * 0.035f);
-            b.cuerpo.localScale = new Vector3(1 + k, 1 - k, 1 + k);
-        }
     }
 
     // ---------- Golpes y herramientas (anfitrion) ----------
@@ -365,7 +353,7 @@ public partial class Juego : MonoBehaviour
         b.hp -= cuanto;
         b.dolor = 1;
         if (b.hp > 0 || !bichos.Remove(b)) return;
-        var c = new Cosa { id = siguienteId++, tipo = b.tipo, oro = b.oro, valor = ValorBicho[b.tipo] * (b.oro ? 10 : 1) * (b.gigante ? 6 : 1) };
+        var c = new Cosa { id = siguienteId++, tipo = b.tipo, oro = b.oro, valor = ValorBicho[b.tipo] * (b.oro ? 10 : 1) * (b.gigante ? 6 : 1) * (b.fusion ? 3 : 1) };
         c.t = ModeloGelatina(ColorDe(b.tipo, b.oro), b.t.position);
         c.t.rotation = b.t.rotation;
         suelo.Add(c);
@@ -397,11 +385,16 @@ public partial class Juego : MonoBehaviour
         if (j.herramienta == 1 && Tiene("asp"))
         {
             if (Time.time < j.tAspira || j.carga.Count >= Capacidad) return;
-            var c = Delante(j, suelo, AspAlcance);
-            foreach (var t in trits) if (c == null && Activa(t)) c = Delante(j, t.bandeja, AspAlcance);
-            if (c == null) return;
-            j.tAspira = Time.time + AspCada;
-            AMochila(j, c);
+            // Las mejoras de las manos tambien sirven: mas rapido, de mas lejos y de a varias
+            float alcance = AspAlcance + 0.45f * N("brazos");
+            for (int n = 0; n < Multi && j.carga.Count < Capacidad; n++)
+            {
+                var c = Delante(j, suelo, alcance);
+                foreach (var t in trits) if (c == null && Activa(t)) c = Delante(j, t.bandeja, alcance);
+                if (c == null) return;
+                j.tAspira = Time.time + AspCada * CadaAgarre / 0.42f;
+                AMochila(j, c);
+            }
         }
         else if (j.herramienta == 2 && Tiene("rayo"))
             foreach (var b in Cadena(j)) Danar(b, RayoDps * dt);
@@ -522,7 +515,7 @@ public partial class Juego : MonoBehaviour
     // La venta cuenta para la cuota de todos, pero la plata es de quien la hizo
     void Vender(Cosa c, Vector3 hueco, Jugador vendedor = null)
     {
-        double v = Math.Max(1, Math.Round(c.valor * MultValor));
+        double v = Math.Max(1, Math.Round(c.valor * MultValor * (Tiene("pocion") ? 1.5 : 1)));
         // Lo que entra es para todos por igual: cada uno recibe el monto completo
         double neto = CobrarJuanito(v);
         yo.dinero += neto;
@@ -678,12 +671,7 @@ public partial class Juego : MonoBehaviour
             if (r.meta != null && !suelo.Contains(r.meta)) r.meta = null;
             if (r.meta == null && r.carga.Count < tope)
             {
-                float mejor = 999;
-                foreach (var c in suelo)
-                {
-                    float d = Plano(c.t.position, r.t.position);
-                    if (!c.reservada && d < mejor) { mejor = d; r.meta = c; }
-                }
+                r.meta = Elegir(r, modosRobot[Mathf.Min(robots.IndexOf(r), modosRobot.Length - 1)]);
                 if (r.meta != null) r.meta.reservada = true;
             }
             bool volver = r.carga.Count >= tope || r.meta == null && r.carga.Count > 0;
@@ -714,13 +702,7 @@ public partial class Juego : MonoBehaviour
             if (r.presa != null && !bichos.Contains(r.presa)) r.presa = null;
             if (r.presa == null)
             {
-                // Busca la gelatina mas valiosa que pueda con ella
-                float mejor = 999;
-                foreach (var b in bichos)
-                {
-                    float d = Plano(b.t.position, r.t.position) - (b.max <= fuerza * 12 ? b.tipo * 20 : -200);
-                    if (d < mejor) { mejor = d; r.presa = b; }
-                }
+                r.presa = Elegir(r, modosCaz[Mathf.Min(cazadores.IndexOf(r), modosCaz.Length - 1)], fuerza);
             }
             if (r.presa == null || !Andar(r.t, r.presa.t.position, 2.5f + N("cazvel") * 0.6f, dt, 1.1f)) continue;
             if (r.golpe <= 0) { r.golpe = 0.8f * Mathf.Pow(0.92f, N("cazvel")); Danar(r.presa, fuerza); }

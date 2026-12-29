@@ -99,6 +99,10 @@ public partial class Juego
         if (panel == Panel.Derrota) Derrota();
         if (panel == Panel.Victoria) Victoria();
         if (panel == Panel.Vestuario) PantallaVestuario();
+        if (panel == Panel.Cartas) { Marcador(); PantallaCartas(); }
+        if (panel == Panel.Vasos) { Marcador(); PantallaVasos(); }
+        if (panel == Panel.Robots) { Marcador(); PantallaRobots(); }
+        if (panel == Panel.Mercader) PantallaMercader();
     }
 
     void Velo(float a) => Fondo(new Rect(0, 0, W, 720), Alfa(Tinta, a));
@@ -377,6 +381,9 @@ public partial class Juego
         if (Tarjeton(new Rect(W / 2 - 140, 226, 280, 340), "TIENDA", "Herramientas y mejoras", Cielo, 100, "2")) AbrirTienda();
         if (Tarjeton(new Rect(W / 2 + 164, 226, 280, 340), "CONTINUAR", esInvitado ? "Lo decide el anfitrión" : "Jugar la ronda " + ronda, esInvitado ? Gris : Lima, -1, "Enter")) Continuar();
         var menu = new Rect(W / 2 - 130, 632, 260, 56);
+        if (ronda > 1)
+            Texto(new Rect(0, 566, W, 22), (avisoPatio != "" ? avisoPatio + "  ·  " : "") + "Cada uno puso $" + Num(ParteCuota) + " de la cuota" + (ronda % CadaHorda == 0 ? "  ·  ¡CUIDADO: mañana hay HORDA!" : ""), 17, ronda % CadaHorda == 0 || avisoPatio != "" ? Naranja : Crema);
+        if (HayMercader && Boton(new Rect(W - 300, 142, 280, 56), "¡Llegó el comerciante!", Morado, (int)Ico.Carro)) panel = Panel.Mercader;
         if (deuda > 0)
         {
             Texto(new Rect(0, 586, W, 28), "Debes $" + Num(deuda) + " a Juanito (se lleva el 5% de cada venta). Si pierdes debiendo, se borra todo.", 18, Naranja);
