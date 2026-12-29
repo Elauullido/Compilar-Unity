@@ -7,6 +7,7 @@ public partial class Juego
 {
     static Texture2D estampado;
     Material matPolera;
+    readonly Material[] poleras = new Material[4];
     Mesh mallaEstampa;
 
     // Senal de prohibido con una gelatina dentro
@@ -56,12 +57,40 @@ public partial class Juego
         return mallaEstampa;
     }
 
-    Transform ModeloAvatar(int id)
+    // Las otras poleras del vestuario
+    Material PoleraDeTipo(int tipo)
+    {
+        if (tipo <= 0) return Polera;
+        if (poleras[tipo] != null) return poleras[tipo];
+        Texture2D tex;
+        if (tipo == 1)
+        {
+            var base_ = (Texture2D)Polera.mainTexture;
+            var px = base_.GetPixels();
+            for (int i = 0; i < px.Length; i++) if (px[i].r > 0.9f && px[i].g > 0.9f && px[i].b > 0.85f) px[i] = Hex(0x23263a);
+            tex = new Texture2D(base_.width, base_.height, TextureFormat.RGBA32, true);
+            tex.SetPixels(px);
+            tex.Apply();
+        }
+        else if (tipo == 2) tex = Pintar(128, 128, (u, v) => Mathf.Repeat(v * 6, 1) < 0.5f ? Hex(0xe5282f) : Hex(0xf7f4ec));
+        else tex = Pintar(128, 128, (u, v) =>
+        {
+            // Hocico de Don Chancho
+            var p = new Vector2((u - 0.5f) / 0.34f, (v - 0.5f) / 0.25f);
+            if (new Vector2(Mathf.Abs(u - 0.5f) - 0.11f, v - 0.5f).magnitude < 0.06f) return Hex(0x8c2f55);
+            return p.magnitude < 1 ? Hex(0xff8ab3) : Hex(0x37285e);
+        });
+        poleras[tipo] = new Material(Polera) { mainTexture = tex };
+        return poleras[tipo];
+    }
+
+    Transform ModeloAvatar(int atuendo)
     {
         var t = Grupo("Avatar", new Vector3(0, 0, 1.8f));
-        var color = new[] { Hex(0x1e88e5), Hex(0xfb8c00), Hex(0x8e24aa), Hex(0x43a047) }[Mathf.Abs(id) % 4];
+        var color = ColorRopa[ColorDeAtuendo(atuendo)];
+        int polera = PoleraDe(atuendo), sombrero = GorroDe(atuendo);
         var gorra = Mat(color, Tex.Tela);
-        var tela = Mat(Hex(0xf7f4ec), Tex.Tela);
+        var tela = Mat(polera == 1 ? Hex(0x23263a) : polera == 3 ? Hex(0x37285e) : Hex(0xf7f4ec), Tex.Tela);
         var piel = Mat(Hex(0xffcc9c), Tex.Liso, 0.3f);
         var jeans = Mat(Hex(0x33486e), Tex.Tela);
         foreach (float x in new[] { -1f, 1f })
@@ -77,13 +106,34 @@ public partial class Juego
         Caja(tela, new Vector3(0, 1.05f, 0), new Vector3(0.64f, 0.68f, 0.38f), t, 0.12f, 3);
         foreach (float z in new[] { 1f, -1f })
         {
-            var e = Malla(Estampa(), Polera, new Vector3(0, 1.07f, z * 0.1935f), t, false);
+            var e = Malla(Estampa(), PoleraDeTipo(polera), new Vector3(0, 1.07f, z * 0.1935f), t, false);
             e.localScale = new Vector3(0.44f, 0.44f, 1);
             if (z > 0) e.localRotation = Rot(0, 180, 0);
         }
         Bola(piel, new Vector3(0, 1.62f, 0), Vector3.one * 0.46f, t);
-        Bola(gorra, new Vector3(0, 1.76f, -0.01f), new Vector3(0.52f, 0.28f, 0.52f), t);
-        Caja(gorra, new Vector3(0, 1.74f, 0.27f), new Vector3(0.3f, 0.05f, 0.22f), t, 0.02f);
+        if (sombrero == 0)
+        {
+            Bola(gorra, new Vector3(0, 1.76f, -0.01f), new Vector3(0.52f, 0.28f, 0.52f), t);
+            Caja(gorra, new Vector3(0, 1.74f, 0.27f), new Vector3(0.3f, 0.05f, 0.22f), t, 0.02f);
+        }
+        else if (sombrero == 1)
+        {
+            Bola(gorra, new Vector3(0, 1.79f, 0), new Vector3(0.56f, 0.4f, 0.56f), t);
+            Cilindro(gorra, new Vector3(0, 1.76f, 0), 0.34f, 0.04f, t);
+            Bola(Brillante(Hex(0xfff2a0), 1.3f), new Vector3(0, 1.87f, 0.27f), Vector3.one * 0.1f, t);
+        }
+        else if (sombrero == 2)
+        {
+            Bola(Gel(color), new Vector3(0, 1.88f, 0), new Vector3(0.44f, 0.34f, 0.44f), t);
+            foreach (float x in new[] { -0.09f, 0.09f }) Bola(Blanco, new Vector3(x, 1.92f, 0.2f), Vector3.one * 0.1f, t);
+            foreach (float x in new[] { -0.09f, 0.09f }) Bola(Negro, new Vector3(x, 1.92f, 0.25f), Vector3.one * 0.045f, t);
+        }
+        else
+        {
+            Cilindro(Oro, new Vector3(0, 1.86f, 0), 0.19f, 0.12f, t);
+            for (int i = 0; i < 6; i++) Cono(Oro, new Vector3(Mathf.Cos(i * 1.047f) * 0.16f, 1.9f, Mathf.Sin(i * 1.047f) * 0.16f), 0.045f, 0.16f, t);
+            Bola(Brillante(Hex(0xff2d55)), new Vector3(0, 1.86f, 0.19f), Vector3.one * 0.06f, t);
+        }
         foreach (float x in new[] { -0.09f, 0.09f })
         {
             Bola(Blanco, new Vector3(x, 1.64f, 0.205f), Vector3.one * 0.09f, t);
@@ -128,6 +178,7 @@ public partial class Juego
             var sig = esInvitado ? Vector3.Lerp(j.desde, j.meta, Tramo(j.tMeta)) : Vector3.Lerp(antes, j.meta, dt * 14);
             // Cambios grandes (entrar al casino, empezar ronda) son saltos
             t.position = Plano(antes, j.meta) > 8 ? j.meta : sig;
+            Nivelar(t);
             t.rotation = Quaternion.Slerp(t.rotation, Quaternion.Euler(0, j.giro, 0), dt * 12);
             if (esInvitado) j.pos = j.meta;
             float vel = Mathf.Min(10, Plano(antes, t.position) / Mathf.Max(dt, 0.001f));

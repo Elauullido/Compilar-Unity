@@ -7,12 +7,12 @@ using UnityEngine;
 // El anfitrion (o el jugador solo) simula el mundo; los invitados mandan acciones (Multi.cs).
 public partial class Juego : MonoBehaviour
 {
-    class Bicho { public int id, tipo; public Transform t, cuerpo; public bool oro; public double hp, max; public Vector3 meta, desde; public float salto, dolor, tMeta; }
+    class Bicho { public bool gigante; public int id, tipo; public Transform t, cuerpo; public bool oro; public double hp, max; public Vector3 meta, desde; public float salto, dolor, tMeta; }
     class Cosa { public int id, tipo; public Transform t; public bool cubo, oro, reservada, volando; public double valor; public Vector3 destino; public int dueno = -1; }
     class Jugador
     {
         public int id, herramienta; public string nombre = ""; public Vector3 pos = new Vector3(0, 0, 1.8f), meta; public float giro;
-        public readonly List<Cosa> carga = new List<Cosa>(); public readonly int[] cuenta = new int[NumTipos * 2]; public float tIman;
+        public readonly List<Cosa> carga = new List<Cosa>(); public readonly int[] cuenta = new int[NumTipos * 2]; public float tIman; public string uid = ""; public int atuendo;
         public float tGolpe, tAgarre, tAspira, tApuesta; public bool usando; public Transform avatar; public Red.Conexion con;
         public double dinero;
         // Las mejoras propias de cada invitado (las del jugador local viven en la lista de mejoras)
@@ -34,8 +34,8 @@ public partial class Juego : MonoBehaviour
 
     // Las franjas de los lados son para maquinas: ahi no salen gelatinas
     const float Franja = 6;
-    static readonly float[] Anchos = { 30, 36, 42, 48, 54, 60 };
-    static readonly float[] Fondos = { 19, 28, 36, 44, 52, 60 };
+    static readonly float[] Anchos = { 30, 36, 42, 48, 54, 60, 60, 60 };
+    static readonly float[] Fondos = { 19, 28, 36, 44, 52, 60, 86, 100 };
 
     static readonly Vector3 PosTienda = new Vector3(-3.6f, 0, 0.85f);
     static readonly Vector3 PosChancho = new Vector3(5.3f, 0, 1.9f);
@@ -98,7 +98,7 @@ public partial class Juego : MonoBehaviour
     float RayoAlcance => 7 + 0.8f * N("rayoalcance");
     int RayoCadena => 1 + N("rayocadena");
     float TiempoTrit => 0.5f * Mathf.Pow(0.82f, N("trit")) * Mathf.Pow(0.97f, Edificios(3));
-    double MultValor => (1 + 0.15 * N("valor")) / (1 + 0.5 * (Jugadores - 1)) * (1 + 0.02 * Edificios(2) + 0.06 * Edificios(4));
+    double MultValor => (1 + 0.15 * N("valor")) * (1 + 0.02 * Edificios(2) + 0.06 * Edificios(4));
     float ProbDoble => 0.06f * N("doble");
     float Reaparicion => 1.0f * Mathf.Pow(0.88f, N("cria"));
     float ProbOro => 0.015f + 0.008f * N("oro");
@@ -118,6 +118,8 @@ public partial class Juego : MonoBehaviour
         yo.nombre = PlayerPrefs.GetString("nombre", "Jugador" + UnityEngine.Random.Range(100, 1000));
         PrepararPrueba();
         CrearEstilo();
+        yo.atuendo = PlayerPrefs.GetInt("atuendo", Atuendo(UnityEngine.Random.Range(0, 6), 0, 0));
+        finales = PlayerPrefs.GetInt("v4_finales", 0);
         // La camara primero, para que la pantalla de carga tenga donde dibujarse
         cam = new GameObject("Camara").AddComponent<Camera>();
         cam.gameObject.AddComponent<AudioListener>();
@@ -224,7 +226,7 @@ public partial class Juego : MonoBehaviour
         {
             Mover(dt);
             // Jugando solo, la pausa detiene la ronda
-            bool pausa = red == null && (panel == Panel.Menu || panel == Panel.Ajustes);
+            bool pausa = red == null && (panel == Panel.Menu || panel == Panel.Ajustes || historia >= 0);
             if (!esInvitado && fase == Jugando_ && !pausa)
             {
                 tiempoJugado += dt;
@@ -241,6 +243,9 @@ public partial class Juego : MonoBehaviour
         AnimarCasino();
         AnimarImanes(dt);
         Suavizar(dt);
+        foreach (var r in robots) Nivelar(r.t);
+        foreach (var r in cazadores) Nivelar(r.t);
+        AnimarVestuario();
         AnimarEscaparate();
         AnimarBichos(dt);
         AnimarMano(dt);
@@ -260,6 +265,8 @@ public partial class Juego : MonoBehaviour
         foreach (var h in huecos) if (Activo(h) && Plano(p, h.pos) < 1.8f) return false;
         if (Mathf.Abs(p.x - PosTienda.x) < 1.6f && Mathf.Abs(p.z - PosTienda.z) < 0.85f) return false;
         if (Plano(p, PosChancho) < 1.3f) return false;
+        // Casilleros y banca de los vestuarios
+        if (p.x > Ancho / 2 - 1.85f && p.z > 1.8f && p.z < 7.2f) return false;
         return true;
     }
     static float Plano(Vector3 a, Vector3 b) { a.y = b.y = 0; return Vector3.Distance(a, b); }
@@ -277,6 +284,7 @@ public partial class Juego : MonoBehaviour
         if (Transitable(yo.pos + new Vector3(avance.x, 0, 0))) yo.pos.x += avance.x;
         if (Transitable(yo.pos + new Vector3(0, 0, avance.z))) yo.pos.z += avance.z;
         if (d.sqrMagnitude > 0.01f) paso += dt * Velocidad * 1.7f;
+        if (!enCiudad && !enCasino) yo.pos.y = Altura(yo.pos.z);
     }
 
     void Camara(float dt)
@@ -293,15 +301,22 @@ public partial class Juego : MonoBehaviour
         temblor = Mathf.Max(0, temblor - dt * 0.8f);
         cam.transform.position = yo.pos + new Vector3(0, 1.7f + Mathf.Sin(paso) * 0.035f, 0);
         cam.transform.rotation = Quaternion.Euler(giroX + UnityEngine.Random.Range(-temblor, temblor) * 3, yo.giro + UnityEngine.Random.Range(-temblor, temblor) * 3, 0);
+        if (panel == Panel.Vestuario)
+        {
+            mano.gameObject.SetActive(false);
+            cam.transform.position = PosVestuario + new Vector3(-3.4f, 1.7f, 1.1f);
+            cam.transform.LookAt(PosVestuario + new Vector3(0, 1.05f, 1.1f));
+        }
     }
 
     // ---------- Gelatinas ----------
-    Bicho CrearBicho(int z, bool oro, Vector3 pos, int id)
+    Bicho CrearBicho(int z, bool oro, Vector3 pos, int id, bool gigante = false)
     {
-        var b = new Bicho { id = id, tipo = z, oro = oro };
-        b.max = b.hp = VidaBicho[z] * (oro ? 2 : 1) * DurezaRonda;
+        var b = new Bicho { id = id, tipo = z, oro = oro, gigante = gigante };
+        pos = EnSuelo(pos);
+        b.max = b.hp = VidaBicho[z] * (oro ? 2 : 1) * (gigante ? 6 : 1) * DurezaRonda;
         b.t = Grupo("Bicho", pos);
-        b.t.localScale = Vector3.one * (0.95f + z * 0.045f);
+        b.t.localScale = Vector3.one * (0.95f + z * 0.045f) * (gigante ? 1.6f : 1);
         b.meta = pos;
         b.salto = UnityEngine.Random.value * 6;
         b.cuerpo = ModeloBicho(z, oro, b.t);
@@ -314,10 +329,11 @@ public partial class Juego : MonoBehaviour
         foreach (var b in bichos)
         {
             b.salto += dt * 3.2f;
-            if (b.salto > Mathf.PI * 2) { b.salto -= Mathf.PI * 2; if (!esInvitado) b.meta = Paseo(b.t.position); }
+            if (b.salto > Mathf.PI * 2) { b.salto -= Mathf.PI * 2; if (!esInvitado) b.meta = EnSuelo(Paseo(b.t.position)); }
             float h = Mathf.Max(0, Mathf.Sin(b.salto));
             if (esInvitado) b.t.position = Vector3.Lerp(b.desde, b.meta, Tramo(b.tMeta));
             else if (!Atraer(b, dt) && h > 0) b.t.position = Vector3.MoveTowards(b.t.position, b.meta, dt * 1.1f);
+            Nivelar(b.t);
             var mira = b.t.position - yo.pos; mira.y = 0;
             if (mira.sqrMagnitude > 0.01f) b.t.rotation = Quaternion.Slerp(b.t.rotation, Quaternion.LookRotation(mira), dt * 3);
             b.dolor = Mathf.Max(0, b.dolor - dt * 4);
@@ -349,7 +365,7 @@ public partial class Juego : MonoBehaviour
         b.hp -= cuanto;
         b.dolor = 1;
         if (b.hp > 0 || !bichos.Remove(b)) return;
-        var c = new Cosa { id = siguienteId++, tipo = b.tipo, oro = b.oro, valor = ValorBicho[b.tipo] * (b.oro ? 10 : 1) };
+        var c = new Cosa { id = siguienteId++, tipo = b.tipo, oro = b.oro, valor = ValorBicho[b.tipo] * (b.oro ? 10 : 1) * (b.gigante ? 6 : 1) };
         c.t = ModeloGelatina(ColorDe(b.tipo, b.oro), b.t.position);
         c.t.rotation = b.t.rotation;
         suelo.Add(c);
@@ -507,16 +523,10 @@ public partial class Juego : MonoBehaviour
     void Vender(Cosa c, Vector3 hueco, Jugador vendedor = null)
     {
         double v = Math.Max(1, Math.Round(c.valor * MultValor));
-        var quien = vendedor ?? PorId(c.dueno);
-        // Juanito cobra antes que nadie
+        // Lo que entra es para todos por igual: cada uno recibe el monto completo
         double neto = CobrarJuanito(v);
-        if (quien != null) quien.dinero += neto;
-        else
-        {
-            double parte = neto / (1 + otros.Count);
-            yo.dinero += parte;
-            foreach (var o in otros.Values) o.dinero += parte;
-        }
+        yo.dinero += neto;
+        foreach (var o in otros.Values) o.dinero += neto;
         totalGanado += v;
         vendido += v;
         Evento("v " + F(hueco.x) + " " + F(hueco.z) + " " + v.ToString("R"));

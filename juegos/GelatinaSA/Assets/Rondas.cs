@@ -8,14 +8,20 @@ public partial class Juego
     const int Sala_ = 0, Jugando_ = 1, Descanso_ = 2, Derrota_ = 3, Victoria_ = 4;
     const int RondaFinal = 50;
     // Cuota de cada ronda, calibrada con el bot de pruebas
-    static readonly double[] Cuotas = Serie(100, 1.22, RondaFinal);
+    static readonly double[] Cuotas = {
+        100, 300, 500, 700, 900, 1100, 1300, 2000, 2600, 4000,
+        7500, 13000, 25000, 40000, 55000, 70000, 90000, 150000, 200000, 290000,
+        380000, 500000, 600000, 700000, 950000, 1200000, 1450000, 1700000, 1900000, 2100000,
+        2300000, 2600000, 2900000, 3200000, 3500000, 3800000, 4100000, 4500000, 4800000, 5100000,
+        5400000, 5600000, 5900000, 6100000, 6400000, 6600000, 6900000, 7100000, 7400000, 8000000 };
 
     int ronda = 1, fase = Sala_, mejorRonda = 1;
     float resta;
     double vendido;
     bool enCiudad;
 
-    double Cuota => Cuotas[Mathf.Clamp(ronda, 1, RondaFinal) - 1] * Math.Pow(1.2, Math.Max(0, ronda - RondaFinal));
+    // Con mas gente la cuota sube, porque cada uno cobra el total
+    double Cuota => Math.Round(Cuotas[Mathf.Clamp(ronda, 1, RondaFinal) - 1] * Math.Pow(1.12, Math.Max(0, ronda - RondaFinal)) * (1 + 0.7 * (Jugadores - 1)));
     float DuracionRonda => 150 + 15 * N("reloj") + 3 * Mathf.Min(10, Edificios(5));
 
     // ---------- Fases ----------
@@ -31,13 +37,13 @@ public partial class Juego
         if (vendido >= Cuota)
         {
             bool final = ronda == RondaFinal && !ganado;
-            if (final) ganado = true;
+            if (final) { ganado = true; final_ = -1; }
             ronda++;
             mejorRonda = Math.Max(mejorRonda, ronda);
             EntrarFase(final ? Victoria_ : Descanso_);
         }
         else if (prueba && !pruebaDerrota) { ronda++; EntrarFase(Descanso_); }
-        else { Embargar(); EntrarFase(Derrota_); }
+        else { Embargar(); Conseguir(quiebra ? 5 : 4); EntrarFase(Derrota_); }
         Guardar();
     }
 
@@ -53,6 +59,8 @@ public partial class Juego
         foreach (var u in mejoras) u.nivel = 0;
         foreach (var o in otros.Values) { o.dinero = 0; o.niveles.Clear(); }
         pagos.Clear();
+        ausentes.Clear();
+        final_ = -1;
         VaciarFabrica();
         ActualizarFabrica(true);
         Guardar();

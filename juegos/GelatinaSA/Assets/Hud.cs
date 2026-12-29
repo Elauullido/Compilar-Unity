@@ -57,6 +57,7 @@ public partial class Juego
     {
         foreach (var t in trits) if (Activa(t)) Mundo(t.pos + Vector3.up * 2.8f, "TRITURADORA" + (t.enCola > 0 ? " · " + t.enCola : ""), Crema);
         foreach (var h in huecos) if (Activo(h)) Mundo(h.pos + Vector3.up * 2.85f, "VENTA $", Claro(Lima, 0.3f));
+        Mundo(PosVestuario + new Vector3(1.6f, 2.7f, 0), "VESTUARIOS", Rosa);
         Mundo(PosChancho + Vector3.up * 3.1f, "DON CHANCHO quiere $" + Num(Cuota), Dorado);
         foreach (var j in otros.Values) Mundo(j.avatar.position + Vector3.up * 2.15f, j.nombre, Cielo);
         foreach (var b in bichos)

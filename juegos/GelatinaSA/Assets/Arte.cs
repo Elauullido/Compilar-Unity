@@ -583,19 +583,21 @@ public partial class Juego
     {
         if (sala != null) Destroy(sala.gameObject);
         sala = Grupo("Sala", Vector3.zero);
-        float w = Ancho, d = Largo, alto = 4.6f, mx = w / 2;
+        float w = Ancho, d = Largo, alto = HayPiso2 ? 9.2f : 4.6f, mx = w / 2;
+        float d0 = HayPiso2 ? ZEscalera : d;
         var piso = Mat(Hex(0xa7a39c), Tex.Hormigon, 0.35f);
         var muro = Mat(Color.white, Tex.Ladrillo, 0.05f);
         var zocalo = Mat(Hex(0x4a5568), Tex.Metal, 0.3f, 0.3f);
-        Caja(piso, new Vector3(0, -0.25f, d / 2), new Vector3(w, 0.5f, d), sala, 0, 0.28f);
+        Caja(piso, new Vector3(0, -0.25f, d0 / 2), new Vector3(w, 0.5f, d0), sala, 0, 0.28f);
+        if (HayPiso2) Escaleras(w, d);
         // Cada ampliacion tiene su franja de color; los lados quedan para las maquinas
         float zona = w - Franja * 2;
         // Una sola zona: todas las gelatinas se mezclan
         Caja(Amarillo, new Vector3(0, 0.012f, ZGelatinas - 0.4f), new Vector3(zona, 0.012f, 0.25f), sala, 0, 1);
         foreach (float s in new[] { -1f, 1f })
         {
-            Caja(Mat(Hex(0x6c7383), Tex.Metal, 0.35f, 0.3f), new Vector3(s * (mx - Franja / 2), 0.003f, (d + 10) / 2), new Vector3(Franja - 0.2f, 0.008f, d - 10), sala, 0, 0.5f);
-            Caja(Amarillo, new Vector3(s * (mx - Franja), 0.014f, (d + 10) / 2), new Vector3(0.2f, 0.012f, d - 10), sala, 0, 1);
+            Caja(Mat(Hex(0x6c7383), Tex.Metal, 0.35f, 0.3f), new Vector3(s * (mx - Franja / 2), 0.003f, (d0 + 10) / 2), new Vector3(Franja - 0.2f, 0.008f, d0 - 10), sala, 0, 0.5f);
+            Caja(Amarillo, new Vector3(s * (mx - Franja), 0.014f, (d0 + 10) / 2), new Vector3(0.2f, 0.012f, d0 - 10), sala, 0, 1);
         }
         ModeloPuerta(sala, -mx + 0.1f, ZPuerta, 90);
         Pared(muro, new Vector3(0, alto / 2, -0.25f), new Vector3(w + 1, alto, 0.5f));
@@ -632,19 +634,21 @@ public partial class Juego
         // Luces calidas
         for (float z = 5; z < d; z += 9)
         {
-            var l = Grupo("Foco", new Vector3(0, 3.4f, z), sala).gameObject.AddComponent<Light>();
+            var l = Grupo("Foco", new Vector3(0, 3.4f + Altura(z), z), sala).gameObject.AddComponent<Light>();
             l.type = LightType.Point; l.range = Mathf.Max(13, w * 0.45f); l.intensity = 0.55f; l.color = Hex(0xffdcae);
         }
         // Cajas y barriles en las esquinas del fondo
         foreach (float s in new[] { -1f, 1f })
         {
-            var c = new Vector3(s * (mx - 0.75f), 0, d - 0.8f);
+            var c = new Vector3(s * (mx - 0.75f), Altura(d), d - 0.8f);
             Caja(Madera, c + new Vector3(0, 0.5f, 0), Vector3.one, sala, 0.04f, 1).localRotation = Rot(0, s * 12, 0);
             Caja(Madera, c + new Vector3(0, 1.32f, 0), Vector3.one * 0.64f, sala, 0.03f, 1.5f).localRotation = Rot(0, -s * 25, 0);
             var barril = c + new Vector3(-s * 1.1f, 0.55f, 0.1f);
             Cilindro(Mat(s > 0 ? Hex(0x1565c0) : Hex(0xc62828), Tex.Metal, 0.5f, 0.4f), barril, 0.4f, 1.1f, sala);
             foreach (float y in new[] { -0.3f, 0.3f }) Malla(Toro(0.41f, 0.025f), Acero, barril + Vector3.up * y, sala);
         }
+        ModeloVestuario(mx);
+        Decorar(w, d, alto);
         // La nave no se mueve: se dibuja junta, con muchas menos llamadas
         StaticBatchingUtility.Combine(sala.gameObject);
     }

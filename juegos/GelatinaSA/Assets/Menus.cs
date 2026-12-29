@@ -82,6 +82,7 @@ public partial class Juego
 
     void Pantalla()
     {
+        if (historia >= 0 && jugando) { PantallaHistoria(); return; }
         switch (panel)
         {
             case Panel.Inicio: MenuPrincipal(); return;
@@ -97,6 +98,7 @@ public partial class Juego
         if (panel == Panel.Menu) { Marcador(); MenuPausa(); }
         if (panel == Panel.Derrota) Derrota();
         if (panel == Panel.Victoria) Victoria();
+        if (panel == Panel.Vestuario) PantallaVestuario();
     }
 
     void Velo(float a) => Fondo(new Rect(0, 0, W, 720), Alfa(Tinta, a));
@@ -130,7 +132,7 @@ public partial class Juego
             ModeloBicho(p.w < 0 ? 0 : (int)p.w, p.w < 0, g);
         }
         // El protagonista, con su polera
-        heroe = ModeloAvatar(0);
+        heroe = ModeloAvatar(yo.atuendo);
         heroe.position = new Vector3(0.1f, 0, 10.5f);
         heroe.rotation = Quaternion.LookRotation(new Vector3(-0.3f, 0, 7.4f) - heroe.position);
     }
@@ -176,6 +178,9 @@ public partial class Juego
         var m = new Rect(W - 236, 20, 216, 54);
         Carta(m, Noche, 18);
         Texto(m, "Mejor ronda: " + mejorRonda, 20, Dorado, TextAnchor.MiddleCenter, true);
+        var fin = new Rect(W - 236, 82, 216, 40);
+        Carta(fin, Noche, 16);
+        Texto(fin, "Finales: " + CuantosFinales + " / " + NombreFinal.Length, 17, Crema, TextAnchor.MiddleCenter, true);
         Texto(new Rect(W - 620, 668, 596, 30), "Aplasta, tritura, vende y sobrevive " + RondaFinal + " rondas", 22, Crema, TextAnchor.MiddleRight, true, 2);
         if (!tactil) { float w = Tecla(x, 672, "Enter"); Texto(new Rect(x + w + 8, 672, 100, 30), "jugar", 16, Apagado, TextAnchor.MiddleLeft); }
         if (estadoRed != "") Texto(new Rect(0, 640, W, 30), estadoRed, 20, Rosa);
@@ -192,6 +197,7 @@ public partial class Juego
 
     void MenuMulti()
     {
+        if (codigo == "") codigo = PlayerPrefs.GetString("ultimaSala", "");
         Velo(0.72f);
         Cintillo(W / 2, 34, 500, "JUGAR ONLINE", Cielo);
         Texto(new Rect(0, 124, W, 30), "Hasta 4 jugadores por internet, con un código de sala", 20, Apagado);
@@ -254,6 +260,7 @@ public partial class Juego
         jugando = true;
         if (ronda > 1) EntrarFase(Descanso_);
         else EmpezarRonda();
+        EmpezarHistoria();
     }
 
     void EmpezarSala()
@@ -261,6 +268,7 @@ public partial class Juego
         PlayerPrefs.SetString("nombre", yo.nombre);
         jugando = true;
         EntrarFase(Sala_);
+        EmpezarHistoria();
     }
 
     // ---------- Ajustes ----------
@@ -362,6 +370,8 @@ public partial class Juego
         Cintillo(W / 2, 40, 640, ronda > 1 ? "¡RONDA " + (ronda - 1) + " SUPERADA!" : "DESCANSO", Naranja, 46);
         var info = new Rect(W / 2 - 330, 142, 660, 52);
         Carta(info, Noche, 26);
+        int hito = ronda - 1;
+        if (hito >= 10 && hito <= 40 && hito % 10 == 0) Pildora(W / 2, 208, Diario[hito / 10 - 1], 17, Dorado);
         Texto(info, "Ronda " + ronda + ":  vende $" + Num(Cuota) + " en " + (int)DuracionRonda + " s     ·     Tienes $" + Num(dinero), 20, Crema, TextAnchor.MiddleCenter, true);
         if (Tarjeton(new Rect(W / 2 - 444, 226, 280, 340), "CIUDAD", "Construye tu ciudadcita", Morado, 105, "1")) IrALaCiudad();
         if (Tarjeton(new Rect(W / 2 - 140, 226, 280, 340), "TIENDA", "Herramientas y mejoras", Cielo, 100, "2")) AbrirTienda();
@@ -404,7 +414,7 @@ public partial class Juego
         Carta(r, Noche, 28);
         Cintillo(W / 2, 90, 440, quiebra ? "¡EN QUIEBRA!" : "¡PERDISTE!", Rojo, 52);
         Texto(new Rect(r.x, r.y + 86, r.width, 34), quiebra ? "No le pagaste a Juanito: se llevó todo, hasta tu ciudad" : "Don Chancho se quedó con la fábrica", 22, Crema);
-        Titular(new Rect(r.x, r.y + 126, r.width, 60), "Llegaste a la ronda " + ronda, 38, Dorado);
+        Titular(new Rect(r.x, r.y + 126, r.width, 60), "Ronda " + ronda + "  ·  Final: " + NombreFinal[quiebra ? 5 : 4], 30, Dorado);
         Barra(new Rect(r.x + 80, r.y + 194, r.width - 160, 36), (float)(vendido / Cuota), Rojo);
         Texto(new Rect(r.x + 80, r.y + 194, r.width - 160, 36), "$" + Num(vendido) + " de $" + Num(Cuota), 20, Crema, TextAnchor.MiddleCenter, true, 2);
         float y = r.y + 252;
@@ -425,23 +435,6 @@ public partial class Juego
     }
 
     void Reintentar() { if (!esInvitado) Transicion("Ronda 1", () => { ReiniciarRondas(); EmpezarRonda(); }); }
-
-    void Victoria()
-    {
-        Velo(0.6f);
-        for (int i = 0; i < 46; i++)
-        {
-            float x = Mathf.Repeat(i * 173.7f, W), y = Mathf.Repeat(Time.unscaledTime * (60 + i % 7 * 18) + i * 97, 760) - 20;
-            Redondo(new Rect(x, y, 10 + i % 3 * 4, 14), ColorBicho[i % 5], 4);
-        }
-        var r = new Rect(W / 2 - 330, 150, 660, 440);
-        Carta(r, Noche, 28);
-        Cintillo(W / 2, 106, 520, "¡DEUDA PAGADA!", Naranja, 50);
-        var t = TimeSpan.FromSeconds(tiempoJugado);
-        Texto(new Rect(r.x, r.y + 100, r.width, 40), "Superaste las " + RondaFinal + " rondas en " + (int)t.TotalMinutes + " minutos", 24, Crema);
-        if (Boton(new Rect(r.x + 90, r.y + 210, 480, 76), "Seguir (rondas sin fin)", Lima, (int)Ico.Flecha)) EntrarFase(Descanso_);
-        if (Boton(new Rect(r.x + 90, r.y + 312, 480, 66), "Menú principal", Gris, (int)Ico.Puerta)) Transicion("Menú principal", () => { Guardar(); Salir(""); });
-    }
 
     // ---------- Atajos de teclado en los menus ----------
     void Atajos()

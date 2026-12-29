@@ -19,7 +19,7 @@ public partial class Juego
     }
 
     // Cada ronda las gelatinas aguantan mas
-    double DurezaRonda => 1 + 0.045 * (ronda - 1);
+    double DurezaRonda => (1 + 0.045 * (ronda - 1)) * (1 + 0.35 * (Jugadores - 1));
 
     // Cada ampliacion trae tres tipos nuevos, que se mezclan con los de antes
     static int TiposCon(int sala) => Mathf.Min(NumTipos, 1 + sala * 3);
@@ -41,12 +41,19 @@ public partial class Juego
             bool libre = true;
             foreach (var t in trits) if (Plano(p, t.pos) < 3 || Plano(p, t.salida) < 2) libre = false;
             foreach (var h in huecos) if (Plano(p, h.pos) < 3) libre = false;
+            if (HayPiso2 && p.z > ZEscalera - 0.5f && p.z < ZArriba + 0.5f) libre = false;
             if (libre || intento > 8) return p;
         }
     }
 
     // Pasitos cortos desde donde esta
-    Vector3 Paseo(Vector3 desde) => Dentro(desde + new Vector3(UnityEngine.Random.Range(-5f, 5f), 0, UnityEngine.Random.Range(-5f, 5f)));
+    Vector3 Paseo(Vector3 desde)
+    {
+        var p = Dentro(desde + new Vector3(UnityEngine.Random.Range(-5f, 5f), 0, UnityEngine.Random.Range(-5f, 5f)));
+        // Ni suben ni bajan la escalera solas
+        if (HayPiso2) p.z = desde.z > ZArriba ? Mathf.Max(p.z, ZArriba + 0.5f) : Mathf.Min(p.z, ZEscalera - 0.5f);
+        return p;
+    }
 
     void Aparecer(float dt)
     {
@@ -54,7 +61,9 @@ public partial class Juego
         float cada = Reaparicion / (nivelSala + 1) / (bichos.Count < MaxBichos / 2 ? 3 : 1);
         if (bichos.Count >= MaxBichos || tAparece < cada || suelo.Count >= 90) return;
         tAparece = 0;
-        CrearBicho(TipoAzar(), UnityEngine.Random.value < ProbOro, PuntoAzar(), siguienteId++);
+        var p = PuntoAzar();
+        // En el segundo piso salen gigantes: aguantan 6 veces mas y valen 6 veces mas
+        CrearBicho(TipoAzar(), UnityEngine.Random.value < ProbOro, p, siguienteId++, HayPiso2 && p.z > ZArriba);
     }
 
     int TipoAzar()
@@ -102,6 +111,7 @@ public partial class Juego
 
     void CrearIman(Vector3 p, float radio)
     {
+        p = EnSuelo(p);
         var t = Grupo("Iman", p);
         Cilindro(Acero, new Vector3(0, 0.6f, 0), 0.06f, 1.2f, t);
         Cilindro(Oscuro, new Vector3(0, 0.06f, 0), 0.35f, 0.12f, t);

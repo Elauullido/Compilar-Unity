@@ -95,6 +95,7 @@ public partial class Juego
     void FxGolpe(Jugador j, int h, Vector3 meta, Action alCaer)
     {
         if (j != yo) j.anim = 1;
+        meta = EnSuelo(meta);
         if (h == 4) Disparo(j.pos, j.giro);
         if (h != 5) return;
         var bomba = Grupo("BombaAire", j.pos + Vector3.up * 1.4f);

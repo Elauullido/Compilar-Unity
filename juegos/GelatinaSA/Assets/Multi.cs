@@ -44,7 +44,7 @@ public partial class Juego
             red = new Red();
             if (crear) red.Crear(); else red.Unirse(codigo);
             esInvitado = !crear;
-            if (esInvitado) { LimpiarMundo(); red.Todos("N " + Limpio(yo.nombre)); }
+            if (esInvitado) { LimpiarMundo(); red.Todos("N " + Limpio(yo.nombre) + " " + MiUid + " " + yo.atuendo); PlayerPrefs.SetString("ultimaSala", red.Codigo); }
             estadoRed = "";
             return true;
         }
@@ -142,7 +142,7 @@ public partial class Juego
             var a = m.msg.Split(' ');
             if (m.msg == "+")
             {
-                var nuevo = otros[m.c.id] = new Jugador { id = m.c.id, con = m.c, nombre = "Amigo", avatar = ModeloAvatar(m.c.id) };
+                var nuevo = otros[m.c.id] = new Jugador { id = m.c.id, con = m.c, nombre = "Amigo", atuendo = m.c.id % 4, avatar = ModeloAvatar(m.c.id % 4) };
                 nuevo.meta = nuevo.desde = nuevo.pos;
                 red.conexiones.Add(m.c);
                 Avisar("¡Alguien se unió a la sala!");
@@ -152,7 +152,8 @@ public partial class Juego
             try
             {
                 if (a[0] == "-") { Irse(j); continue; }
-                if (a[0] == "N") { j.nombre = a[1]; continue; }
+                if (a[0] == "N") { Presentarse(j, a[1], a[2], int.Parse(a[3])); continue; }
+                if (a[0] == "U") { j.atuendo = int.Parse(a[1]); Revestir(j); continue; }
                 actual = j;
                 if (a[0] == "P" || a[0] == "G" || a[0] == "A" || a[0] == "D" || a[0] == "R" || a[0] == "Q")
                 {
@@ -185,13 +186,15 @@ public partial class Juego
 
     void Irse(Jugador j)
     {
+        // Si vuelve antes de que termine la partida, recupera lo suyo
+        if (j.uid != "") ausentes[j.uid] = (j.dinero, new Dictionary<string, int>(j.niveles));
         // Lo que llevaba cae al suelo
         foreach (var c in j.carga)
         {
             CancelarVuelo(c.t);
             c.t.gameObject.SetActive(true);
             c.t.localScale = Vector3.one;
-            c.t.position = j.pos + new Vector3(UnityEngine.Random.Range(-1f, 1f), c.cubo ? 0.05f : 0, UnityEngine.Random.Range(-1f, 1f));
+            c.t.position = EnSuelo(j.pos + new Vector3(UnityEngine.Random.Range(-1f, 1f), 0, UnityEngine.Random.Range(-1f, 1f))) + Vector3.up * (c.cubo ? 0.05f : 0);
             c.t.rotation = Quaternion.identity;
             c.reservada = false;
             suelo.Add(c);
@@ -200,6 +203,44 @@ public partial class Juego
         red.conexiones.Remove(j.con);
         otros.Remove(j.id);
         Avisar(j.nombre + " salió de la sala");
+    }
+
+    // Lo de cada quien queda guardado mientras la sala siga viva
+    readonly Dictionary<string, (double dinero, Dictionary<string, int> niveles)> ausentes = new Dictionary<string, (double, Dictionary<string, int>)>();
+
+    string MiUid
+    {
+        get
+        {
+            if (prueba) return "prueba" + yo.nombre;
+            var id = PlayerPrefs.GetString("uid", "");
+            if (id == "") { id = Guid.NewGuid().ToString("N").Substring(0, 16); PlayerPrefs.SetString("uid", id); PlayerPrefs.Save(); }
+            return id;
+        }
+    }
+
+    void Presentarse(Jugador j, string nombre, string uid, int atuendo)
+    {
+        j.nombre = nombre;
+        // Si todavia figuraba la conexion anterior, se cierra primero
+        foreach (var viejo in otros.Values.Where(o => o != j && o.uid == uid).ToList()) Irse(viejo);
+        j.uid = uid;
+        j.atuendo = atuendo;
+        Revestir(j);
+        if (!ausentes.TryGetValue(uid, out var g)) return;
+        j.dinero = g.dinero;
+        foreach (var n in g.niveles) j.niveles[n.Key] = n.Value;
+        ausentes.Remove(uid);
+        Anunciar(nombre + " volvió y recuperó su progreso");
+    }
+
+    void Revestir(Jugador j)
+    {
+        var nuevo = ModeloAvatar(j.atuendo);
+        nuevo.position = j.avatar.position;
+        nuevo.rotation = j.avatar.rotation;
+        Destroy(j.avatar.gameObject);
+        j.avatar = nuevo;
     }
 
     void Salir(string motivo)
@@ -225,7 +266,7 @@ public partial class Juego
         s.Append(vendido.ToString("R")).Append('~').Append(F(resta)).Append('~').Append(fase).Append('~');
         s.Append(string.Join(",", mejoras.Select(u => u.nivel.ToString()).ToArray())).Append('~');
         foreach (var b in bichos)
-            s.Append(b.id).Append(',').Append(b.tipo).Append(',').Append(b.oro ? 1 : 0).Append(',').Append(F(b.t.position.x)).Append(',').Append(F(b.t.position.z)).Append(',').Append(F((float)(b.hp / b.max))).Append(';');
+            s.Append(b.id).Append(',').Append(b.tipo).Append(',').Append((b.oro ? 1 : 0) + (b.gigante ? 2 : 0)).Append(',').Append(F(b.t.position.x)).Append(',').Append(F(b.t.position.z)).Append(',').Append(F((float)(b.hp / b.max))).Append(';');
         s.Append('~');
         var cosas = new List<Cosa>(suelo);
         foreach (var t in trits) { cosas.AddRange(t.bandeja); cosas.AddRange(t.enCinta); }
@@ -244,12 +285,12 @@ public partial class Juego
             s.Append(j.con == null ? "" : j.con.clave).Append(',').Append(j.id).Append(',').Append(F(j.pos.x)).Append(',').Append(F(j.pos.z)).Append(',').Append(F(j.giro)).Append(',')
              .Append(j.herramienta).Append(',').Append(Limpio(j.nombre)).Append(',').Append(string.Join(".", n.Select(x => x.ToString()).ToArray())).Append(',')
              .Append(j.dinero.ToString("R")).Append(',').Append(j.usando ? 1 : 0).Append(',')
-             .Append(string.Join(".", mejoras.Where(u => u.personal).Select(u => (j == yo ? u.nivel : j.Nivel(u.id)).ToString()).ToArray())).Append(';');
+             .Append(string.Join(".", mejoras.Where(u => u.personal).Select(u => (j == yo ? u.nivel : j.Nivel(u.id)).ToString()).ToArray())).Append(',').Append(j.atuendo).Append(';');
         }
         s.Append('~').Append(string.Join(",", trits.Select(t => t.cola.Count.ToString()).ToArray())).Append('~');
         foreach (var r in robots.Concat(cazadores))
             s.Append(cazadores.Contains(r) ? 1 : 0).Append(',').Append(F(r.t.position.x)).Append(',').Append(F(r.t.position.z)).Append(',').Append(F(r.t.eulerAngles.y)).Append(';');
-        s.Append('~').Append(ronda).Append('~').Append(ciudad).Append('~').Append(F(tiempoJugado)).Append('~').Append(deuda.ToString("R")).Append('~').Append(prestado ? 1 : 0).Append('~').Append(quiebra ? 1 : 0);
+        s.Append('~').Append(ronda).Append('~').Append(ciudad).Append('~').Append(F(tiempoJugado)).Append('~').Append(deuda.ToString("R")).Append('~').Append(prestado ? 1 : 0).Append('~').Append(quiebra ? 1 : 0).Append('~').Append(final_);
         red.Todos(Apretar(s.ToString()));
     }
 
@@ -271,6 +312,9 @@ public partial class Juego
         deuda = Ld(p[13]);
         prestado = p[14] == "1";
         quiebra = p[15] == "1";
+        int finalNuevo = int.Parse(p[16]);
+        if (finalNuevo >= 0 && finalNuevo != final_) Conseguir(finalNuevo);
+        final_ = finalNuevo;
         int nueva = int.Parse(p[3]);
         if (nueva != fase)
         {
@@ -288,7 +332,7 @@ public partial class Juego
             int id = int.Parse(a[0]);
             vistos.Add(id);
             var pos = new Vector3(Lf(a[3]), 0, Lf(a[4]));
-            var b = bichos.Find(o => o.id == id) ?? CrearBicho(int.Parse(a[1]), a[2] == "1", pos, id);
+            var b = bichos.Find(o => o.id == id) ?? CrearBicho(int.Parse(a[1]), (int.Parse(a[2]) & 1) == 1, pos, id, (int.Parse(a[2]) & 2) != 0);
             b.desde = b.t.position; b.meta = pos; b.tMeta = ahora;
             double hp = Lf(a[5]) * b.max;
             if (hp < b.hp - 0.001) b.dolor = 1;
@@ -342,7 +386,9 @@ public partial class Juego
             int id = int.Parse(a[1]);
             ids.Add(id);
             var pos = new Vector3(Lf(a[2]), 0, Lf(a[3]));
-            if (!otros.TryGetValue(id, out var j)) { otros[id] = j = new Jugador { id = id, avatar = ModeloAvatar(id), pos = pos }; j.avatar.position = pos; }
+            int ropa = int.Parse(a[11]);
+            if (!otros.TryGetValue(id, out var j)) { otros[id] = j = new Jugador { id = id, atuendo = ropa, avatar = ModeloAvatar(ropa), pos = pos }; j.avatar.position = pos; }
+            if (j.atuendo != ropa) { j.atuendo = ropa; Revestir(j); }
             j.desde = j.avatar.position; j.meta = pos; j.tMeta = ahora;
             j.giro = Lf(a[4]); j.herramienta = int.Parse(a[5]); j.nombre = a[6]; j.dinero = plata; j.usando = a[9] == "1";
         }

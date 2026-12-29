@@ -38,7 +38,8 @@ public partial class Juego
         inicioReal = Time.realtimeSinceStartup;
         string codigoAmigo = Argumento("-unirse");
         // Si el anfitrion se va, el juego vuelve al menu: se comprueba y se cierra
-        if (codigoAmigo != null && yaConectado) { StartCoroutine(VolvioAlMenu()); return; }
+        if (codigoAmigo != null && yaConectado && !reconectar) { StartCoroutine(VolvioAlMenu()); return; }
+        reconectar = false;
         yaConectado = true;
         yo.nombre = codigoAmigo == null ? "Ana" : "Beto";
         bool ok = Conectar(codigoAmigo == null, codigoAmigo);
@@ -49,7 +50,7 @@ public partial class Juego
         EmpezarSala();
     }
 
-    static bool yaConectado;
+    static bool yaConectado, reconectar, yaReconecto;
 
     System.Collections.IEnumerator VolvioAlMenu()
     {
@@ -94,7 +95,7 @@ public partial class Juego
 
     Action despues;
     double deudaAntes;
-    bool pruebaPrestamo;
+    bool pruebaPrestamo, prestamoJugado;
     int despuesCasino;
     float esperaDescanso;
     int ultimaFase = -1;
@@ -119,16 +120,21 @@ public partial class Juego
         {
             pruebaPrestamo = false;
             Debug.Log("PRUEBA juanito cobro " + (long)(deudaAntes - deuda) + " de " + (long)(vendido * Cuotita) + " vendido=" + (long)vendido);
+            // Sin ventas suficientes y con deuda: quiebra
             vendido = 0;
-            pruebaDerrota = false;
             TerminarRonda();
-            pruebaDerrota = true;
             return;
         }
         if (fase == Jugando_)
         {
             if (ronda == 16 && resta < 110 && !hechas.Contains("14-gelatinas")) { Lineup(); Una("14-gelatinas", true); Vista(new Vector3(0, 6.5f, 8), new Vector3(0, 0, 16)); return; }
             if (ronda == 14 && resta < 100 && imanes.Count > 0 && Time.time > imanes[0].fin - 6 && Una("15-iman", true)) { Vista(imanes[0].pos + new Vector3(0, 7, -9), imanes[0].pos); return; }
+            // La ultima ronda se da por cumplida para revisar los finales
+            if (ronda == RondaFinal && resta < 1) vendido = Math.Max(vendido, Cuota);
+            if (!hechas.Contains("20-historia")) { historia = 0; if (Una("20-historia", true)) despues = () => historia = -1; return; }
+            if (ronda == 5 && resta < 100 && !hechas.Contains("19-vestuario")) { yo.pos = PosVestuario + new Vector3(-2, 0, 0); panel = Panel.Vestuario; if (Una("19-vestuario", true)) despues = () => panel = Panel.Ninguno; return; }
+            if (ronda == 34 && resta < 120 && HayPiso2 && Una("18-piso2", true)) { Vista(new Vector3(-9, 7, 48), new Vector3(0, 3, 72)); return; }
+            if (ronda == 34 && resta < 90 && Una("21-decoracion", true)) { Vista(new Vector3(6, 3.6f, 1.5f), new Vector3(-6, 1.5f, 24)); return; }
             Una("02-juego", resta < 120 && animGolpe > 0.3f);
             if (ronda == 10 && resta < 110 && !hechas.Contains("11b-tragamonedas"))
             {
@@ -157,12 +163,12 @@ public partial class Juego
         if (enFoto > 0) return;
         if (fase == Descanso_)
         {
-            if (prestado)
+            if (prestado && !prestamoJugado)
             {
                 if (cuadro < esperaDescanso || Una("16-prestamo", true)) return;
                 // Se juega un rato para ver que Juanito va cobrando
                 deudaAntes = deuda;
-                pruebaPrestamo = true;
+                pruebaPrestamo = prestamoJugado = true;
                 EmpezarRonda();
                 resta = 45;
                 return;
@@ -183,7 +189,9 @@ public partial class Juego
         }
         else if (fase == Victoria_)
         {
-            if (!Una("09-victoria", true) && !pruebaDerrota)
+            if (Una("09-victoria", true)) { despues = () => { ElegirFinal(0); esperaDescanso = cuadro + 10; }; return; }
+            if (cuadro < esperaDescanso || Una("22-final", true)) return;
+            if (!pruebaDerrota)
             {
                 // Al final se prueba perder una ronda
                 Debug.Log("PRUEBA GANADA en " + tiempoJugado + " s");
@@ -224,6 +232,7 @@ public partial class Juego
 
     void FotosRed()
     {
+        if (red == null) return;
         float t = Time.realtimeSinceStartup - inicioReal;
         string quien = esInvitado ? "invitado" : "anfitrion";
         Jugador otro = null;
@@ -239,13 +248,21 @@ public partial class Juego
         }
         // Cada uno con su plata: el invitado se compra fuerza y solo baja la suya
         if (esInvitado && fase == Descanso_ && !hechas.Contains("compra")) { hechas.Add("compra"); PedirCompra(Mejora("fuerza")); }
-        Una("red-" + quien + "-descanso", fase == Descanso_ && t > 48);
+        Una("red-" + quien + "-descanso", fase == Descanso_ && t > 40);
+        // El invitado se sale y vuelve a entrar: debe recuperar su fuerza y su plata
+        if (esInvitado && !yaReconecto && hechas.Contains("red-invitado-descanso") && enFoto == 0)
+        {
+            yaReconecto = reconectar = true;
+            Debug.Log("PRUEBA invitado sale con dinero=" + Num(dinero) + " fuerza=" + N("fuerza"));
+            Salir("");
+            return;
+        }
         if (Time.realtimeSinceStartup >= proximoLog)
         {
             proximoLog = Time.realtimeSinceStartup + 5;
             Debug.Log("PRUEBA " + quien + " t=" + (int)t + " jugadores=" + Jugadores + " fase=" + fase + " ronda=" + ronda + " bichos=" + bichos.Count + " mochila=" + (Llevo(false) + Llevo(true)) + " vendido=" + Num(vendido) + " dinero=" + Num(dinero) + " fuerza=" + N("fuerza") + (otro != null ? " otro=" + Num(otro.dinero) + "/" + otro.Nivel("fuerza") : "") + " servidor=" + red.Servidor);
         }
-        if (t > (esInvitado ? 56 : 66)) Application.Quit();
+        if (t > (esInvitado ? 90 : 75)) Application.Quit();
     }
 
     // Pone un bicho de cada tipo delante de la camara para revisar los modelos

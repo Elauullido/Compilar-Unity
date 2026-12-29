@@ -31,7 +31,7 @@ public partial class Juego
         Objeto("espada", "Espada", "Arma: tajos rápidos en abanico", 0, 900);
         Objeto("escopeta", "Escopeta de sal", "Arma: disparo en cono", 1, 7000);
         Objeto("bomba", "Bombas", "Arma: explotan en grupo", 2, 35000);
-        Objeto("sala", "Ampliar la nave", "Más espacio y gelatinas nuevas", 0, 300, 2500, 15000, 70000, 250000);
+        Objeto("sala", "Ampliar la nave", "Más espacio y gelatinas nuevas", 0, 300, 2500, 15000, 70000, 250000, 900000, 2500000);
         Objeto("cinta", "Cinta", "Lleva los cubos al agujero sola", 0, 2000);
         Objeto("trit2", "Trituradora 2", "Otra máquina, más al fondo", 1, 3000);
         Objeto("hueco2", "Agujero 2", "Vende también al fondo", 1, 4000);
@@ -108,7 +108,7 @@ public partial class Juego
     }
 
     // Las mejoras se van desbloqueando al avanzar de ronda
-    static readonly int[] RondaSala = { 3, 7, 12, 18, 25 };
+    static readonly int[] RondaSala = { 3, 7, 12, 18, 25, 32, 42 };
     int Desbloqueo(Up u)
     {
         if (u.id == "sala") return RondaSala[Math.Min(N(u.id), RondaSala.Length - 1)];
@@ -133,7 +133,7 @@ public partial class Juego
             if (u.id == "sala")
             {
                 temblor = 0.5f;
-                Anunciar("¡Nave ampliada! Nuevas: " + string.Join(", ", NombreBicho, TiposCon(u.nivel) - 3, 3));
+                Anunciar(u.nivel == SalaPiso2 ? "¡Se abrió el SEGUNDO PISO! Allá arriba hay gelatinas gigantes" : u.nivel > SalaPiso2 ? "¡El segundo piso creció!" : "¡Nave ampliada! Nuevas: " + string.Join(", ", NombreBicho, TiposCon(u.nivel) - 3, 3));
             }
             else if (u.cat == "comprar") Anunciar((u.personal && red != null ? j.nombre + " compró: " : "¡Nuevo: ") + u.nombre + "!");
         }
@@ -148,7 +148,7 @@ public partial class Juego
     void Avisar(string s) { aviso = s; avisoHasta = Time.time + 4; }
 
     // ---------- Controles ----------
-    enum Panel { Ninguno, Inicio, Multi, Ajustes, Sala, Descanso, Tienda, Menu, Derrota, Victoria, Construir, Apuesta }
+    enum Panel { Ninguno, Inicio, Multi, Ajustes, Sala, Descanso, Tienda, Menu, Derrota, Victoria, Construir, Apuesta, Vestuario }
     Panel panel = Panel.Ninguno;
     string categoria = "comprar";
     bool tactil;
@@ -224,7 +224,7 @@ public partial class Juego
     void Escape()
     {
         if (enCiudad) { if (panel == Panel.Construir) panel = Panel.Ninguno; else Transicion("De vuelta a la fábrica", SalirCiudad); }
-        else if (panel == Panel.Apuesta) panel = Panel.Ninguno;
+        else if (panel == Panel.Apuesta || panel == Panel.Vestuario) panel = Panel.Ninguno;
         else if (panel == Panel.Tienda) panel = fase == Victoria_ ? Panel.Victoria : Panel.Descanso;
         else if (panel == Panel.Ajustes) panel = volverAjustes;
         else if (panel == Panel.Multi) panel = Panel.Inicio;
@@ -319,6 +319,7 @@ public partial class Juego
             return;
         }
         if (Plano(PosPuerta, yo.pos) < 2.6f && Angulo(yo, PosPuerta) < 45) { objTipo = 4; objBoton = "ENTRAR"; objTexto = "Entrar al casino"; return; }
+        if (Plano(PosVestuario, yo.pos) < 2.8f && Angulo(yo, PosVestuario + Vector3.right * 2) < 55) { objTipo = 6; objBoton = "ROPA"; objTexto = "Cambiarte de ropa"; return; }
         Cosa cosa = null;
         float mejorCosa = 30;
         foreach (var c in Recogibles())
@@ -355,6 +356,7 @@ public partial class Juego
         tRepetirE = Time.time + CadaAgarre;
         if (objTipo == 3) { if (nueva) panel = Panel.Construir; }
         else if (objTipo == 4) { if (nueva) Transicion(enCasino ? "De vuelta a la fábrica" : "Casino", () => { if (enCasino) SalirCasino(); else if (fase == Jugando_) EntrarCasino(); }); }
+        else if (objTipo == 6) { if (nueva) panel = Panel.Vestuario; }
         else if (objTipo == 5) { if (nueva) { panel = Panel.Apuesta; girando = -10; } }
         else if (objTipo == 1) PedirAgarrar(objId);
         else PedirDepositar(objId);
