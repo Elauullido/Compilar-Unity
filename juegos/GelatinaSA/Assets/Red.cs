@@ -9,7 +9,41 @@ using System.Threading;
 // Salas con codigo a traves de un broker MQTT publico: nadie necesita IP ni abrir puertos
 public class Red
 {
-    const string Servidor = "broker.hivemq.com";
+    // La primera letra del codigo dice en que servidor esta la sala
+    static readonly string[] Servidores = { "broker.emqx.io", "broker.hivemq.com", "test.mosquitto.org" };
+    const string Letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    public string Servidor = Servidores[0];
+    readonly ConcurrentQueue<byte[]> salida = new ConcurrentQueue<byte[]>();
+    readonly AutoResetEvent hay = new AutoResetEvent(false);
+    Thread escritor;
+    public int Pendientes => salida.Count;
+
+    // Elige el servidor que responde antes desde este computador
+    static int ElMasRapido()
+    {
+        var relojes = new System.Diagnostics.Stopwatch();
+        relojes.Start();
+        var intentos = new System.Threading.Tasks.Task<long>[Servidores.Length];
+        for (int i = 0; i < Servidores.Length; i++)
+        {
+            var nombre = Servidores[i];
+            intentos[i] = System.Threading.Tasks.Task.Run(() =>
+            {
+                try
+                {
+                    var r = System.Diagnostics.Stopwatch.StartNew();
+                    using (var t = new TcpClient()) return t.ConnectAsync(nombre, 1883).Wait(2500) ? r.ElapsedMilliseconds : long.MaxValue;
+                }
+                catch (Exception) { return long.MaxValue; }
+            });
+        }
+        System.Threading.Tasks.Task.WaitAll(intentos, 3000);
+        int mejor = 0;
+        long tiempo = long.MaxValue;
+        for (int i = 0; i < intentos.Length; i++)
+            if (intentos[i].IsCompleted && intentos[i].Result < tiempo) { tiempo = intentos[i].Result; mejor = i; }
+        return mejor;
+    }
     public class Conexion { public int id; public string clave; }
 
     public readonly ConcurrentQueue<(Conexion c, string msg)> entrada = new ConcurrentQueue<(Conexion, string)>();
@@ -31,9 +65,11 @@ public class Red
     public void Crear()
     {
         anfitrion = true;
-        const string letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         var azar = new Random(Guid.NewGuid().GetHashCode());
-        for (int i = 0; i < 6; i++) Codigo += letras[azar.Next(letras.Length)];
+        int s = ElMasRapido();
+        Servidor = Servidores[s];
+        Codigo = Letras[s + Servidores.Length * azar.Next(Letras.Length / Servidores.Length)].ToString();
+        for (int i = 0; i < 5; i++) Codigo += Letras[azar.Next(Letras.Length)];
         Abrir(Base + "/c", "|-");
         Suscribir(Base + "/h");
         Escuchar();
@@ -42,6 +78,7 @@ public class Red
     public void Unirse(string codigo)
     {
         Codigo = codigo.Trim().ToUpperInvariant();
+        Servidor = Servidores[Math.Max(0, Letras.IndexOf(Codigo.Length > 0 ? Codigo[0] : 'A')) % Servidores.Length];
         Abrir(Base + "/h", yo + "|-");
         Suscribir(Base + "/c");
         Suscribir(Base + "/c/" + yo);
@@ -72,6 +109,17 @@ public class Red
         Paquete(0x10, m.ToArray());
         var (tipo, cuerpo) = LeerPaquete();
         if (tipo != 2 || cuerpo[1] != 0) throw new Exception("El servidor rechazo la conexion");
+        // Escribir en otro hilo: una red lenta no frena el juego
+        escritor = new Thread(() =>
+        {
+            while (true)
+            {
+                hay.WaitOne(200);
+                while (salida.TryDequeue(out var p)) { lock (candado) { try { flujo.Write(p, 0, p.Length); } catch (Exception) { } } }
+                if (cerrado && salida.IsEmpty) return;
+            }
+        }) { IsBackground = true };
+        escritor.Start();
         ping = new Timer(_ => Paquete(0xC0, new byte[0]), null, 10000, 10000);
     }
 
@@ -107,6 +155,7 @@ public class Red
         do { int d = n % 128; n /= 128; m.WriteByte((byte)(n > 0 ? d | 128 : d)); } while (n > 0);
         m.Write(cuerpo, 0, cuerpo.Length);
         var todo = m.ToArray();
+        if (escritor != null) { salida.Enqueue(todo); hay.Set(); return; }
         lock (candado) { try { flujo.Write(todo, 0, todo.Length); } catch (Exception) { } }
     }
 
@@ -179,9 +228,11 @@ public class Red
     public void Cerrar()
     {
         if (cerrado || flujo == null) return;
-        cerrado = true;
         Todos("-");
         Paquete(0xE0, new byte[0]);
+        cerrado = true;
+        hay.Set();
+        escritor?.Join(400);
         ping?.Dispose();
         tcp.Close();
     }

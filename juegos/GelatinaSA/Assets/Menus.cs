@@ -91,6 +91,7 @@ public partial class Juego
         if (panel == Panel.Ninguno) { Carteles(); Marcador(); Juego2D(); }
         if (panel == Panel.Descanso) Descanso();
         if (panel == Panel.Tienda) Tienda();
+        if (panel == Panel.Apuesta) { Marcador(); PantallaApuesta(); }
         if (panel == Panel.Menu) { Marcador(); MenuPausa(); }
         if (panel == Panel.Derrota) Derrota();
         if (panel == Panel.Victoria) Victoria();
@@ -113,12 +114,12 @@ public partial class Juego
     }
 
     // ---------- Menu principal ----------
-    Transform escaparate;
+    Transform escaparate, heroe;
 
     void CrearEscaparate()
     {
         escaparate = Grupo("Escaparate", Vector3.zero);
-        var puestos = new[] { new Vector4(0.9f, 12.3f, 1.9f, -1), new Vector4(-0.3f, 11.1f, 1f, 0), new Vector4(2.1f, 11.3f, 1.1f, 1), new Vector4(2.3f, 13.4f, 1.25f, 2), new Vector4(-0.7f, 13.6f, 1.3f, 3) };
+        var puestos = new[] { new Vector4(0.9f, 12.3f, 1.9f, -1), new Vector4(1.45f, 10.6f, 0.85f, 0), new Vector4(2.45f, 11.9f, 1.1f, 1), new Vector4(2.3f, 13.4f, 1.25f, 2), new Vector4(-0.7f, 13.6f, 1.3f, 3) };
         foreach (var p in puestos)
         {
             var g = Grupo("Muestra", new Vector3(p.x, 0, p.y), escaparate);
@@ -126,13 +127,18 @@ public partial class Juego
             g.rotation = Quaternion.LookRotation(g.position - new Vector3(-0.3f, 0, 7.4f));
             ModeloBicho(p.w < 0 ? 0 : (int)p.w, p.w < 0, g);
         }
+        // El protagonista, con su polera
+        heroe = ModeloAvatar(0);
+        heroe.position = new Vector3(0.1f, 0, 10.5f);
+        heroe.rotation = Quaternion.LookRotation(new Vector3(-0.3f, 0, 7.4f) - heroe.position);
     }
 
     void AnimarEscaparate()
     {
         if (escaparate == null) return;
-        if (escaparate.gameObject.activeSelf == jugando) escaparate.gameObject.SetActive(!jugando);
+        if (escaparate.gameObject.activeSelf == jugando) { escaparate.gameObject.SetActive(!jugando); heroe.gameObject.SetActive(!jugando); }
         if (jugando) return;
+        AnimarCuerpo(heroe, 0, 0, -45 - Mathf.Sin(Time.unscaledTime * 2) * 8);
         for (int i = 0; i < escaparate.childCount; i++)
         {
             var c = escaparate.GetChild(i).GetChild(0);

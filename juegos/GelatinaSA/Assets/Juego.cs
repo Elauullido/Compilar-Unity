@@ -7,16 +7,21 @@ using UnityEngine;
 // El anfitrion (o el jugador solo) simula el mundo; los invitados mandan acciones (Multi.cs).
 public partial class Juego : MonoBehaviour
 {
-    class Bicho { public int id, tipo; public Transform t, cuerpo; public bool oro; public double hp, max; public Vector3 meta; public float salto, dolor; }
-    class Cosa { public int id, tipo; public Transform t; public bool cubo, oro, reservada, volando; public double valor; public Vector3 destino; }
+    class Bicho { public int id, tipo; public Transform t, cuerpo; public bool oro; public double hp, max; public Vector3 meta, desde; public float salto, dolor, tMeta; }
+    class Cosa { public int id, tipo; public Transform t; public bool cubo, oro, reservada, volando; public double valor; public Vector3 destino; public int dueno = -1; }
     class Jugador
     {
         public int id, herramienta; public string nombre = ""; public Vector3 pos = new Vector3(0, 0, 1.8f), meta; public float giro;
         public readonly List<Cosa> carga = new List<Cosa>(); public readonly int[] cuenta = new int[12];
-        public float tGolpe, tAgarre, tAspira; public bool usando; public Transform avatar; public Red.Conexion con;
+        public float tGolpe, tAgarre, tAspira, tApuesta; public bool usando; public Transform avatar; public Red.Conexion con;
+        public double dinero;
+        // Las mejoras propias de cada invitado (las del jugador local viven en la lista de mejoras)
+        public readonly Dictionary<string, int> niveles = new Dictionary<string, int>();
+        public int Nivel(string id) => niveles.TryGetValue(id, out var n) ? n : 0;
+        public Vector3 desde; public float tMeta, andar, paso, anim, tChispa; public LineRenderer[] arcos;
     }
     class Volando { public Transform t; public Transform destino; public Vector3 desde, hasta; public float k; public Action fin; public bool deMano; }
-    class Robot { public Transform t; public Cosa meta; public Bicho presa; public float golpe; public readonly List<Cosa> carga = new List<Cosa>(); }
+    class Robot { public Transform t; public Cosa meta; public Bicho presa; public float golpe, tMeta; public Vector3 desde, destino; public readonly List<Cosa> carga = new List<Cosa>(); }
     class Cartel { public Vector3 p; public string s; public float t; public Color c; }
     class Trozo { public Transform t; public Vector3 v; public float vida; }
     class Trit
@@ -32,7 +37,9 @@ public partial class Juego : MonoBehaviour
     static readonly double[] ValorBicho = { 10, 24, 60, 140, 320, 700 };
     // Franja de la nave (z minimo, z maximo) donde vive cada tipo
     static readonly Vector2[] ZonaZ = { new Vector2(11, 18), new Vector2(19, 27), new Vector2(28, 35), new Vector2(36, 43), new Vector2(44, 51), new Vector2(52, 59) };
-    static readonly float[] Anchos = { 18, 24, 30, 36, 42, 48 };
+    // Las franjas de los lados son para maquinas: ahi no salen gelatinas
+    const float Franja = 6;
+    static readonly float[] Anchos = { 30, 36, 42, 48, 54, 60 };
     static readonly float[] Fondos = { 19, 28, 36, 44, 52, 60 };
 
     static readonly Vector3 PosTienda = new Vector3(-3.6f, 0, 0.85f);
@@ -47,14 +54,15 @@ public partial class Juego : MonoBehaviour
         new Hueco { pos = new Vector3(9, 0, 23.5f), mejora = "hueco2" } };
 
     // Estado guardado
-    double dinero, totalGanado;
+    double totalGanado;
+    double dinero { get => yo.dinero; set => yo.dinero = value; }
     float tiempoJugado;
     bool ganado, jugando;
 
     readonly Jugador yo = new Jugador();
     readonly Dictionary<int, Jugador> otros = new Dictionary<int, Jugador>();
     Camera cam;
-    Transform[] armas = new Transform[3];
+    Transform[] armas = new Transform[6];
     Transform mano;
     LineRenderer[] rayos = new LineRenderer[6];
     float giroX = 12, paso;
@@ -69,7 +77,13 @@ public partial class Juego : MonoBehaviour
     readonly float[] tSpawn = new float[6];
     int siguienteId = 1;
 
-    int N(string id) => Mejora(id).nivel;
+    // De quien son las mejoras propias que se estan usando (null: las mias)
+    Jugador actual;
+    int N(string id)
+    {
+        var u = porId[id];
+        return u.personal && actual != null && actual != yo ? actual.Nivel(id) : u.nivel;
+    }
     bool Tiene(string id) => N(id) > 0;
     int nivelSala => N("sala");
     float Ancho => Anchos[nivelSala];
@@ -144,20 +158,10 @@ public partial class Juego : MonoBehaviour
         ActualizarFabrica(true);
 
         mano = Grupo("Manos", Vector3.zero, cam.transform);
-        armas[0] = ModeloMazo(mano);
-        armas[1] = ModeloAspiradora(mano);
-        armas[2] = ModeloRayo(mano);
+        for (int i = 0; i < armas.Length; i++) armas[i] = ModeloArma(i, mano);
         foreach (var a in armas)
             foreach (var r in a.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
-        for (int i = 0; i < rayos.Length; i++)
-        {
-            var l = new GameObject("Arco").AddComponent<LineRenderer>();
-            l.sharedMaterial = Brillante(Hex(0x8af6ff), 1.5f);
-            l.widthMultiplier = 0.045f;
-            l.positionCount = 7;
-            l.enabled = false;
-            rayos[i] = l;
-        }
+        for (int i = 0; i < rayos.Length; i++) rayos[i] = NuevoArco();
         Camara(0);
     }
 
@@ -169,7 +173,7 @@ public partial class Juego : MonoBehaviour
         string firma = nivelSala + "," + N("trit2") + N("trit3") + N("hueco2") + N("cinta") + N("pulidora");
         if (!forzar && firma == fabricaHecha) return;
         fabricaHecha = firma;
-        if (salaHecha != nivelSala) { salaHecha = nivelSala; ConstruirSala(); }
+        if (salaHecha != nivelSala) { salaHecha = nivelSala; ConstruirSala(); Acomodar(); }
         foreach (var h in huecos)
         {
             if (h.raiz == null) h.raiz = ModeloAgujero(h.pos);
@@ -184,12 +188,32 @@ public partial class Juego : MonoBehaviour
             t.cinta = null;
             t.rayas.Clear();
             if (!Activa(t) || !Tiene("cinta")) continue;
-            // La cinta va al agujero activo mas cercano
-            var destino = huecos[0];
-            foreach (var h in huecos) if (Activo(h) && Plano(h.pos, t.salida) < Plano(destino.pos, t.salida)) destino = h;
-            ModeloCinta(t, destino.pos);
+            // La de delante va al agujero; las de los lados venden en su propia caja, sin cruzar la zona
+            ModeloCinta(t, t.sala == 0 ? huecos[0].pos : t.salida + new Vector3(0, 0, 4.6f));
+            if (t.sala > 0) CajaVenta(t);
         }
         MostrarPulidora(Tiene("pulidora"));
+    }
+
+    // Las maquinas de los lados se pegan a la pared, que se aleja al ampliar
+    void Acomodar()
+    {
+        float x = Ancho / 2;
+        Mover(trits[1], new Vector3(-x + 1.9f, 0, 23.5f), 1);
+        Mover(trits[2], new Vector3(x - 1.9f, 0, 39.5f), -1);
+        huecos[1].pos = new Vector3(x - 3, 0, 23.5f);
+        if (huecos[1].raiz != null) huecos[1].raiz.position = huecos[1].pos;
+    }
+
+    void Mover(Trit t, Vector3 pos, int haciaDentro)
+    {
+        var salida = pos + new Vector3(2.4f * haciaDentro, 0, 0);
+        var delta = salida - t.salida;
+        t.pos = pos;
+        t.salida = salida;
+        if (t.raiz != null) t.raiz.position = pos;
+        if (t.bandejaT != null) t.bandejaT.position = salida;
+        foreach (var c in t.bandeja) { CancelarVuelo(c.t); c.t.position += delta; }
     }
 
     // ---------- Bucle ----------
@@ -221,6 +245,8 @@ public partial class Juego : MonoBehaviour
             Enviar();
         }
         AnimarCiudad();
+        AnimarCasino();
+        Suavizar(dt);
         AnimarEscaparate();
         AnimarBichos(dt);
         AnimarMano(dt);
@@ -234,6 +260,7 @@ public partial class Juego : MonoBehaviour
     bool Transitable(Vector3 p)
     {
         if (enCiudad) return TransitableCiudad(p);
+        if (enCasino) return TransitableCasino(p);
         if (Mathf.Abs(p.x) > Ancho / 2 - 0.55f || p.z < 0.55f || p.z > Largo - 0.55f) return false;
         foreach (var t in trits) if (Activa(t) && Mathf.Abs(p.x - t.pos.x) < 1.75f && Mathf.Abs(p.z - t.pos.z) < 1.35f) return false;
         foreach (var h in huecos) if (Activo(h) && Plano(p, h.pos) < 1.8f) return false;
@@ -260,7 +287,7 @@ public partial class Juego : MonoBehaviour
 
     void Camara(float dt)
     {
-        mano.gameObject.SetActive(jugando && !enCiudad && fase == Jugando_);
+        mano.gameObject.SetActive(jugando && !enCiudad && !enCasino && fase == Jugando_);
         if (!jugando)
         {
             // En el menu la camara mira el escaparate, que queda a la derecha
@@ -277,7 +304,7 @@ public partial class Juego : MonoBehaviour
     // ---------- Gelatinas ----------
     Vector3 PuntoEn(int z)
     {
-        float x = Ancho / 2 - 1.2f;
+        float x = Ancho / 2 - Franja - 0.7f;
         for (int intento = 0; ; intento++)
         {
             var p = new Vector3(UnityEngine.Random.Range(-x, x), 0, UnityEngine.Random.Range(ZonaZ[z].x, Mathf.Min(ZonaZ[z].y, Largo - 1)));
@@ -323,7 +350,7 @@ public partial class Juego : MonoBehaviour
             b.salto += dt * 3.2f;
             if (b.salto > Mathf.PI * 2) { b.salto -= Mathf.PI * 2; if (!esInvitado) b.meta = PuntoEn(b.tipo); }
             float h = Mathf.Max(0, Mathf.Sin(b.salto));
-            if (esInvitado) b.t.position = Vector3.Lerp(b.t.position, b.meta, dt * 8);
+            if (esInvitado) b.t.position = Vector3.Lerp(b.desde, b.meta, Tramo(b.tMeta));
             else if (h > 0) b.t.position = Vector3.MoveTowards(b.t.position, b.meta, dt * 1.1f);
             var mira = b.t.position - yo.pos; mira.y = 0;
             if (mira.sqrMagnitude > 0.01f) b.t.rotation = Quaternion.Slerp(b.t.rotation, Quaternion.LookRotation(mira), dt * 3);
@@ -349,23 +376,6 @@ public partial class Juego : MonoBehaviour
             if (p < puntos) { puntos = p; mejor = b; }
         }
         return mejor;
-    }
-
-    // Un golpe de mazo: lo pide un clic (o el mazo automatico)
-    void Golpear(Jugador j)
-    {
-        if (fase != Jugando_ || Time.time < j.tGolpe) return;
-        j.tGolpe = Time.time + Intervalo * 0.9f;
-        var objetivo = Apuntado(j, Alcance, 40);
-        if (objetivo == null) return;
-        var centro = objetivo.t.position;
-        float area = 0.4f * N("tamano");
-        for (int i = bichos.Count - 1; i >= 0; i--)
-        {
-            var b = bichos[i];
-            if (b != objetivo && Plano(b.t.position, centro) > area) continue;
-            Danar(b, Dano);
-        }
     }
 
     void Danar(Bicho b, double cuanto)
@@ -395,7 +405,8 @@ public partial class Juego : MonoBehaviour
     void UsarHerramientas(float dt)
     {
         Usar(yo, dt);
-        foreach (var j in otros.Values) Usar(j, dt);
+        foreach (var j in otros.Values) { actual = j; Usar(j, dt); }
+        actual = null;
     }
 
     void Usar(Jugador j, float dt)
@@ -460,6 +471,7 @@ public partial class Juego : MonoBehaviour
     {
         if (!SacarDelMundo(c)) return;
         j.carga.Add(c);
+        Evento("a " + j.id + " " + c.tipo + " " + (c.cubo ? 1 : 0) + " " + (c.oro ? 1 : 0) + " " + F(c.t.position.x) + " " + F(c.t.position.y) + " " + F(c.t.position.z));
         CancelarVuelo(c.t);
         var destino = j == yo ? cam.transform : j.avatar;
         vuelos.Add(new Volando { t = c.t, desde = c.t.position, destino = destino, fin = () => { c.t.localScale = Vector3.one; c.t.gameObject.SetActive(false); } });
@@ -468,10 +480,10 @@ public partial class Juego : MonoBehaviour
 
     void Agarrar(Jugador j, int id)
     {
-        if (fase != Jugando_ || Time.time < j.tAgarre) return;
+        if (fase != Jugando_ || Time.time < j.tAgarre - CadaAgarre * 0.8f) return;
         var primero = BuscarCosa(id);
         if (primero == null || Plano(primero.t.position, j.pos) > Brazos + 1) return;
-        j.tAgarre = Time.time + CadaAgarre * 0.9f;
+        j.tAgarre = Mathf.Max(j.tAgarre, Time.time) + CadaAgarre * 0.9f;
         var centro = primero.t.position;
         var clase = Clase(primero);
         for (int n = 0; n < Multi && j.carga.Count < Capacidad; n++)
@@ -490,8 +502,7 @@ public partial class Juego : MonoBehaviour
     // destino: 0-2 trituradoras, 10-11 agujeros
     void Depositar(Jugador j, int destino)
     {
-        if (fase != Jugando_ || Time.time < j.tAgarre) return;
-        j.tAgarre = Time.time + CadaAgarre * 0.9f;
+        if (fase != Jugando_ || !Turno(ref j.tAgarre, CadaAgarre)) return;
         bool hueco = destino >= 10;
         if (hueco ? destino - 10 >= huecos.Length || !Activo(huecos[destino - 10]) : destino < 0 || destino >= trits.Length || !Activa(trits[destino])) return;
         var pos = hueco ? huecos[destino - 10].pos : trits[destino].pos;
@@ -506,8 +517,10 @@ public partial class Juego : MonoBehaviour
             CancelarVuelo(c.t);
             c.t.gameObject.SetActive(true);
             c.t.position = j.pos + Vector3.up * 0.8f + Quaternion.Euler(0, j.giro, 0) * Vector3.forward * 0.9f;
-            if (hueco) Vender(c, pos);
-            else ATrituradora(c, trits[destino]);
+            var fin = hueco ? pos : pos + Vector3.up * 1.7f;
+            Evento("d " + j.id + " " + c.tipo + " " + (c.cubo ? 1 : 0) + " " + (c.oro ? 1 : 0) + " " + F(fin.x) + " " + F(fin.y) + " " + F(fin.z));
+            if (hueco) Vender(c, pos, j);
+            else { c.dueno = j.id; ATrituradora(c, trits[destino]); }
             vuelos[vuelos.Count - 1].deMano = true;
         }
     }
@@ -518,12 +531,27 @@ public partial class Juego : MonoBehaviour
         Lanzar(c.t, t.pos + Vector3.up * 1.7f, () => c.t.gameObject.SetActive(false));
     }
 
-    void Vender(Cosa c, Vector3 hueco)
+    Jugador PorId(int id)
+    {
+        if (id == yo.id) return yo;
+        return otros.TryGetValue(id, out var j) ? j : null;
+    }
+
+    // La venta cuenta para la cuota de todos, pero la plata es de quien la hizo
+    void Vender(Cosa c, Vector3 hueco, Jugador vendedor = null)
     {
         double v = Math.Max(1, Math.Round(c.valor * MultValor));
-        dinero += v;
+        var quien = vendedor ?? PorId(c.dueno);
+        if (quien != null) quien.dinero += v;
+        else
+        {
+            double parte = v / (1 + otros.Count);
+            yo.dinero += parte;
+            foreach (var o in otros.Values) o.dinero += parte;
+        }
         totalGanado += v;
         vendido += v;
+        Evento("v " + F(hueco.x) + " " + F(hueco.z) + " " + v.ToString("R"));
         carteles.Add(new Cartel { p = hueco + new Vector3(UnityEngine.Random.Range(-0.7f, 0.7f), 0.9f, 0), s = "+$" + Num(v), c = new Color(0.4f, 1f, 0.4f), t = 1 });
         var t = c.t;
         Lanzar(t, hueco, () => Destroy(t.gameObject));
@@ -607,7 +635,7 @@ public partial class Juego : MonoBehaviour
         double valor = origen.valor * (1 + 0.25 * N("pulidora") + (Tiene("pulidora") ? 0.25 : 0));
         // Con la bandeja llena, el valor se acumula en el ultimo cubo
         if (t.bandeja.Count >= 32) { t.bandeja[t.bandeja.Count - 1].valor += valor; return; }
-        var c = new Cosa { id = siguienteId++, cubo = true, tipo = origen.tipo, oro = origen.oro, valor = valor };
+        var c = new Cosa { id = siguienteId++, cubo = true, tipo = origen.tipo, oro = origen.oro, valor = valor, dueno = origen.dueno };
         float lado = t.salida.x > t.pos.x ? 1 : -1;
         c.t = ModeloCubo(ColorDe(c.tipo, c.oro), t.pos + new Vector3(1.2f * lado, 0.7f, 0));
         var destino = t.salida + HuecoBandeja(t.bandeja.Count);
@@ -687,7 +715,7 @@ public partial class Juego : MonoBehaviour
             if (!Andar(r.t, destino, vel, dt, 0.25f)) continue;
             if (volver)
             {
-                foreach (var c in r.carga) { c.t.SetParent(null, true); c.t.localScale = Vector3.one; ATrituradora(c, trit); }
+                foreach (var c in r.carga) { c.dueno = -1; c.t.SetParent(null, true); c.t.localScale = Vector3.one; ATrituradora(c, trit); }
                 r.carga.Clear();
             }
             else if (r.meta != null)
@@ -742,11 +770,12 @@ public partial class Juego : MonoBehaviour
     // ---------- Mano y rayos (lo que ves) ----------
     void AnimarMano(float dt)
     {
-        for (int i = 0; i < 3; i++) armas[i].gameObject.SetActive(i == yo.herramienta);
+        for (int i = 0; i < armas.Length; i++) armas[i].gameObject.SetActive(i == yo.herramienta);
         foreach (var l in rayos) l.enabled = false;
-        animGolpe = Mathf.Max(0, animGolpe - dt / Mathf.Min(0.3f, Intervalo));
+        animGolpe = Mathf.Max(0, animGolpe - dt / Mathf.Min(0.3f, Cadencia(yo.herramienta)));
         var bamboleo = new Vector3(Mathf.Cos(paso * 0.5f) * 0.012f, Mathf.Abs(Mathf.Sin(paso * 0.5f)) * 0.012f, 0);
         float giro = animGolpe > 0 ? Mathf.Sin((1 - animGolpe) * Mathf.PI) : 0;
+        foreach (var a in armas) { a.localPosition = Vector3.zero; a.localScale = Vector3.one; }
         if (yo.herramienta == 0)
         {
             mano.localPosition = new Vector3(0.36f, -0.4f, 0.62f) + bamboleo;
@@ -754,11 +783,30 @@ public partial class Juego : MonoBehaviour
             armas[0].localScale = Vector3.one * (1 + 0.06f * N("tamano"));
             return;
         }
+        if (yo.herramienta == 3)
+        {
+            // Tajo de lado a lado
+            mano.localPosition = new Vector3(0.34f, -0.36f, 0.62f) + bamboleo;
+            armas[3].localRotation = Quaternion.Euler(20 + giro * 55, -10 - giro * 40, -15 + giro * 85);
+            return;
+        }
+        if (yo.herramienta == 4)
+        {
+            mano.localPosition = new Vector3(0.26f, -0.24f, 0.56f) + bamboleo + Vector3.back * giro * 0.09f;
+            armas[4].localRotation = Quaternion.Euler(-3 - giro * 16, -6, 0);
+            return;
+        }
+        if (yo.herramienta == 5)
+        {
+            mano.localPosition = new Vector3(0.3f, -0.3f, 0.6f) + bamboleo;
+            armas[5].localRotation = Quaternion.Euler(giro * 60, 0, 0);
+            armas[5].localPosition = new Vector3(0, giro * 0.1f, giro * 0.3f);
+            return;
+        }
         mano.localPosition = new Vector3(0.3f, -0.26f, 0.62f) + bamboleo;
         var arma = armas[yo.herramienta];
         arma.localRotation = Quaternion.Euler(-3, -7, 0);
         arma.localScale = Vector3.one * 0.8f;
-        arma.localPosition = Vector3.zero;
         if (!yo.usando) return;
         if (yo.herramienta == 1)
         {
@@ -779,12 +827,7 @@ public partial class Juego : MonoBehaviour
             var cadena = Cadena(yo);
             for (int i = 0; i < cadena.Count; i++)
             {
-                var hasta = cadena[i].t.position + Vector3.up * 0.5f;
-                var l = rayos[i];
-                l.enabled = true;
-                for (int k = 0; k < 7; k++)
-                    l.SetPosition(k, Vector3.Lerp(desde, hasta, k / 6f) + (k == 0 || k == 6 ? Vector3.zero : UnityEngine.Random.insideUnitSphere * 0.13f));
-                desde = hasta;
+                desde = Arco(rayos[i], desde, cadena[i].t.position + Vector3.up * 0.5f);
                 if (esInvitado) cadena[i].dolor = 1;
             }
             tZap -= dt;

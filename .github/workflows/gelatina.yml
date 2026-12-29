@@ -91,6 +91,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view gelatina-v5 >/dev/null 2>&1 || gh release create gelatina-v5 --target "$GITHUB_SHA" --latest=false \
+          gh release view gelatina-v6 >/dev/null 2>&1 || gh release create gelatina-v6 --target "$GITHUB_SHA" --latest=false \
             --title "Gelatina S.A." --notes "APK para Android y ZIP para Windows (descomprimir y abrir GelatinaSA.exe). Cooperativo de hasta 4 con codigo de sala."
-          gh release upload gelatina-v5 salida/GelatinaSA.apk salida/GelatinaSA-Windows.zip --clobber
+          gh release upload gelatina-v6 salida/GelatinaSA.apk salida/GelatinaSA-Windows.zip --clobber

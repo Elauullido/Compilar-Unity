@@ -17,7 +17,7 @@ public partial class Juego
     bool enCiudad;
 
     double Cuota => Cuotas[Mathf.Clamp(ronda, 1, RondaFinal) - 1] * Math.Pow(1.2, Math.Max(0, ronda - RondaFinal));
-    float DuracionRonda => 150 + 3 * Mathf.Min(10, Edificios(5));
+    float DuracionRonda => 150 + 15 * N("reloj") + 3 * Mathf.Min(10, Edificios(5));
 
     // ---------- Fases ----------
     void EmpezarRonda()
@@ -50,6 +50,8 @@ public partial class Juego
         ronda = 1;
         ganado = false;
         foreach (var u in mejoras) u.nivel = 0;
+        foreach (var o in otros.Values) { o.dinero = 0; o.niveles.Clear(); }
+        pagos.Clear();
         VaciarFabrica();
         ActualizarFabrica(true);
         Guardar();
@@ -80,6 +82,7 @@ public partial class Juego
     {
         fase = f;
         if (enCiudad) SalirCiudad();
+        if (enCasino) SalirCasino();
         if (f == Jugando_)
         {
             panel = Panel.Ninguno;
@@ -111,7 +114,8 @@ public partial class Juego
     double Precio(int tipo) => Math.Floor(PrecioEdificio[tipo] * Math.Pow(1.5, Edificios(tipo)));
     static Vector3 PosParcela(int i) => Centro + new Vector3((i % 5 - 2) * 6, 0, (i / 5) * 6 + 6);
 
-    void Construir(int i, int tipo)
+    // La ciudad es de todos; cada obra la paga quien la encarga
+    void Construir(int i, int tipo, Jugador quien)
     {
         if (fase != Descanso_ && fase != Victoria_ || i < 0 || i >= 25 || tipo < 0 || tipo > 5) return;
         if (tipo == 0)
@@ -119,12 +123,12 @@ public partial class Juego
             int viejo = ciudad[i] - '0';
             if (viejo == 0) return;
             ciudad[i] = '0';
-            dinero += Math.Floor(PrecioEdificio[viejo] / 2);
+            quien.dinero += Math.Floor(PrecioEdificio[viejo] / 2);
         }
         else
         {
-            if (ciudad[i] != '0' || dinero < Precio(tipo)) return;
-            dinero -= Precio(tipo);
+            if (ciudad[i] != '0' || quien.dinero < Precio(tipo)) return;
+            quien.dinero -= Precio(tipo);
             ciudad[i] = (char)('0' + tipo);
             Sonar(sExito, 0.6f, 1.2f);
         }

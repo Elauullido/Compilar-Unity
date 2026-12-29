@@ -118,13 +118,13 @@ public partial class Juego
         }
     }
 
-    static readonly string[] NombreArma = { "Mazo", "Aspiradora", "Rayo" };
+    static int IconoArma(int h) => h < 3 ? 100 + h : 109 + h;
 
     void Juego2D()
     {
         // Barra de herramientas
         int fila = 0;
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < IdArma.Length; i++)
         {
             if (!DisponibleH(i)) continue;
             bool sel = yo.herramienta == i;
@@ -135,9 +135,9 @@ public partial class Juego
             Redondo(r, sel ? Lima : Tinta, 20);
             Redondo(new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8), sel ? Uva : Noche, 16);
             if (sel) Imagen(new Rect(r.x, r.y, r.width, r.height), tSuave, Alfa(Lima, 0.3f));
-            GUI.DrawTexture(new Rect(r.x + 9, r.y + 3, 68, 68), iconos[100 + i]);
+            GUI.DrawTexture(new Rect(r.x + 9, r.y + 3, 68, 68), iconos[IconoArma(i)]);
             Texto(new Rect(r.x, r.y + 64, r.width, 20), NombreArma[i], 14, sel ? Crema : Apagado, TextAnchor.MiddleCenter, true);
-            if (!tactil) Tecla(r.x - 4, r.y - 8, (i + 1).ToString());
+            if (!tactil) Tecla(r.x - 4, r.y - 8, fila.ToString());
         }
 
         if (tactil) ControlesTactiles(true);
@@ -145,7 +145,8 @@ public partial class Juego
         Circulo(new Vector2(W / 2, 360), 6, Alfa(Tinta, 0.8f));
         Circulo(new Vector2(W / 2, 360), 3.5f, objTipo > 0 ? Dorado : Crema);
         if (objTexto != "") Aviso(392, objTexto, objTipo > 0 ? Crema : Naranja, !tactil && objTipo > 0 ? "E" : "");
-        Pildora(W / 2, tactil ? 112 : 556, Pista(), 17, Crema);
+        Pildora(W / 2, tactil ? 112 : 556, enCasino ? "Acércate a una máquina para apostar. La puerta de atrás te devuelve a la fábrica." : Pista(), 17, Crema);
+        if (red != null && otros.Count > 0) Equipo();
         if (Time.time < avisoHasta) Titular(new Rect(0, 150, W, 50), aviso, 28, Dorado);
 
         float t = Time.unscaledTime - rondaDesde;
@@ -160,6 +161,21 @@ public partial class Juego
         }
     }
 
+    // Cuanto lleva cada companero
+    void Equipo()
+    {
+        float y = 128;
+        foreach (var j in otros.Values)
+        {
+            var r = new Rect(W - 232, y, 216, 40);
+            Carta(r, Noche, 20);
+            Dib(Ico.Gota, new Rect(r.x + 10, r.y + 8, 24, 24), ColorBicho[Mathf.Abs(j.id) % 4]);
+            Texto(new Rect(r.x + 40, r.y, 90, 40), j.nombre, 16, Crema, TextAnchor.MiddleLeft, true);
+            Texto(new Rect(r.x + 100, r.y, 104, 40), "$" + Num(j.dinero), 18, Claro(Lima, 0.4f), TextAnchor.MiddleRight, true);
+            y += 46;
+        }
+    }
+
     void ControlesTactiles(bool conGolpe)
     {
         if (conGolpe)
@@ -167,7 +183,7 @@ public partial class Juego
             var g = new Vector2(W + BotonGolpe.x, BotonGolpe.y);
             Circulo(g, 80, Alfa(Tinta, 0.6f));
             Circulo(g, 72, dedoGolpe >= 0 ? Dorado : Alfa(Rojo, 0.92f));
-            Titular(new Rect(g.x - 80, g.y - 18, 160, 36), yo.herramienta == 0 ? "GOLPEAR" : yo.herramienta == 1 ? "ASPIRAR" : "DISPARAR", 22, Crema);
+            Titular(new Rect(g.x - 80, g.y - 18, 160, 36), yo.herramienta == 0 ? "GOLPEAR" : yo.herramienta == 1 ? "ASPIRAR" : yo.herramienta == 3 ? "CORTAR" : yo.herramienta == 5 ? "LANZAR" : "DISPARAR", 22, Crema);
         }
         var e = new Vector2(W + BotonE.x, BotonE.y);
         Circulo(e, 66, Alfa(Tinta, 0.6f));
@@ -193,7 +209,7 @@ public partial class Juego
     }
 
     // ---------- Tienda ----------
-    static Ico IconoCategoria(string c) => c == "comprar" ? Ico.Carro : c == "tu" ? Ico.Mochila : c == "agujero" ? Ico.Moneda : c == "granja" || c == "pulidora" ? Ico.Gota : c == "cinta" ? Ico.Flecha : Ico.Engranaje;
+    static Ico IconoCategoria(string c) => c == "comprar" ? Ico.Carro : c == "armas" ? Ico.Jugar : c == "reloj" ? Ico.Reloj : c == "tu" ? Ico.Mochila : c == "agujero" ? Ico.Moneda : c == "granja" || c == "pulidora" ? Ico.Gota : c == "cinta" ? Ico.Flecha : Ico.Engranaje;
 
     void Tienda()
     {
@@ -219,33 +235,46 @@ public partial class Juego
         Titular(plata, "$" + Num(dinero), 28, Claro(Lima, 0.4f));
         if (Boton(new Rect(r.xMax - 68, r.y + 14, 52, 52), "", Rojo, (int)Ico.Equis)) panel = fase == Victoria_ ? Panel.Victoria : Panel.Descanso;
 
-        var lista = mejoras.FindAll(u => u.cat == categoria && !(u.cat == "comprar" && u.nivel >= u.max));
-        if (lista.Count == 0) Titular(new Rect(r.x + 250, r.y + 200, r.width - 266, 60), "¡Ya compraste todo!", 36, Dorado);
-        int cols = r.width >= 1150 ? 3 : 2, filas = (lista.Count + cols - 1) / cols;
-        float x0 = r.x + 250, w = (r.width - 266) / cols, h = Mathf.Min(150, (r.height - 90) / Mathf.Max(1, filas));
-        for (int i = 0; i < lista.Count; i++) Articulo(lista[i], new Rect(x0 + (i % cols) * w, r.y + 76 + (i / cols) * h, w - 10, h - 8));
+        var lista = mejoras.FindAll(u => u.cat == categoria && !(u.cat == "comprar" && u.nivel >= u.max) && (u.pide == null || Tiene(u.pide)));
+        if (lista.Count == 0) Titular(new Rect(r.x + 250, r.y + 200, r.width - 266, 60), categoria == "armas" ? "Compra un arma en Comprar" : "¡Ya compraste todo!", 36, Dorado);
+        int cols = r.width >= 1150 ? 3 : 2, porPagina = cols * 5;
+        int paginas = Mathf.Max(1, (lista.Count + porPagina - 1) / porPagina);
+        if (categoria != categoriaVista) { categoriaVista = categoria; pagina = 0; }
+        pagina = Mathf.Clamp(pagina, 0, paginas - 1);
+        if (paginas > 1)
+        {
+            int d = Selector(new Rect(r.center.x + 60, r.y + 18, 220, 44), "Página " + (pagina + 1) + " / " + paginas);
+            pagina = (pagina + d + paginas) % paginas;
+        }
+        int en = Mathf.Min(porPagina, lista.Count - pagina * porPagina), filas = (en + cols - 1) / cols;
+        float x0 = r.x + 250, w = (r.width - 266) / cols, alto = Mathf.Min(150, (r.height - 90) / Mathf.Max(1, filas));
+        for (int i = 0; i < en; i++) Articulo(lista[pagina * porPagina + i], new Rect(x0 + (i % cols) * w, r.y + 76 + (i / cols) * alto, w - 10, alto - 8));
     }
+
+    int pagina;
+    string categoriaVista = "";
 
     void Articulo(Up u, Rect f)
     {
-        bool tope = u.nivel >= u.max, cerrada = u.sala > nivelSala, pronto = !tope && ronda < Desbloqueo(u), alcanza = !tope && !cerrada && !pronto && dinero >= u.Coste;
+        bool tope = u.nivel >= u.max, cerrada = u.sala > nivelSala, pronto = !tope && ronda < Desbloqueo(u), alcanza = !tope && !cerrada && !pronto && dinero >= Coste(u);
         Carta(f, alcanza ? Claro(Uva, 0.08f) : Uva, 18);
         float lado = Mathf.Min(70, f.height - 26);
         var marco = new Rect(f.x + 10, f.y + 10, lado, lado);
         Redondo(marco, Tinta, 16);
         Redondo(new Rect(marco.x + 3, marco.y + 3, lado - 6, lado - 6), Noche, 13);
-        int foto = u.id == "asp" || u.cat == "asp" ? 101 : u.id == "rayo" || u.cat == "rayo" ? 102 : u.id == "robot" || u.cat == "robot" ? 103 : u.id == "cazador" || u.cat == "cazador" ? 104 : u.cat == "mazo" ? 100 : u.id == "sala" ? 105 : -1;
+        int arma = Array.IndexOf(IdArma, u.pide ?? u.id);
+        int foto = arma >= 3 ? 109 + arma : u.id == "asp" || u.cat == "asp" ? 101 : u.id == "rayo" || u.cat == "rayo" ? 102 : u.id == "robot" || u.cat == "robot" ? 103 : u.id == "cazador" || u.cat == "cazador" ? 104 : u.cat == "mazo" ? 100 : u.id == "sala" ? 105 : -1;
         if (foto >= 0) GUI.DrawTexture(new Rect(marco.x + 2, marco.y + 2, lado - 4, lado - 4), iconos[foto]);
         else
         {
-            var ico = u.cat != "comprar" ? IconoCategoria(u.cat) : u.id == "cinta" ? Ico.Flecha : u.id == "hueco2" ? Ico.Moneda : u.id == "pulidora" ? Ico.Gota : Ico.Engranaje;
+            var ico = u.cat != "comprar" ? IconoCategoria(u.cat) : u.id == "reloj" ? Ico.Reloj : u.id == "cinta" ? Ico.Flecha : u.id == "hueco2" ? Ico.Moneda : u.id == "pulidora" ? Ico.Gota : Ico.Engranaje;
             Dib(ico, new Rect(marco.x + lado * 0.18f, marco.y + lado * 0.18f, lado * 0.64f, lado * 0.64f), ColorBicho[Mathf.Abs(u.cat.Length + u.id.Length) % 5]);
         }
         float x = marco.xMax + 10, an = f.xMax - x - 10;
         Texto(new Rect(x, f.y + 8, an, 26), u.nombre, 20, Crema, TextAnchor.MiddleLeft, true);
         Texto(new Rect(x, f.y + 33, an, Mathf.Max(20, f.height - 82)), u.desc, 14, Apagado, TextAnchor.UpperLeft, false, 0, true);
         var boton = new Rect(f.xMax - 138, f.yMax - 48, 128, 40);
-        string etiqueta = tope ? "MÁXIMO" : cerrada ? "Amplía " + u.sala : pronto ? "Ronda " + Desbloqueo(u) : "$" + Num(u.Coste);
+        string etiqueta = tope ? "MÁXIMO" : cerrada ? "Amplía " + u.sala : pronto ? "Ronda " + Desbloqueo(u) : "$" + Num(Coste(u));
         if (Boton(boton, etiqueta, Lima, cerrada || pronto ? (int)Ico.Candado : -1, alcanza)) PedirCompra(u);
         if (u.max > 1)
         {

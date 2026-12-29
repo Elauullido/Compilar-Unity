@@ -78,6 +78,7 @@ public partial class Juego
     }
 
     Action despues;
+    int despuesCasino;
     float esperaDescanso;
     int ultimaFase = -1;
 
@@ -100,6 +101,25 @@ public partial class Juego
         if (fase == Jugando_)
         {
             Una("02-juego", resta < 120 && animGolpe > 0.3f);
+            if (ronda == 10 && resta < 110 && !hechas.Contains("11b-tragamonedas"))
+            {
+                if (!enCasino) { EntrarCasino(); despuesCasino = cuadro + 10; }
+                else if (cuadro > despuesCasino && Una("11-casino", true)) despues = () => { panel = Panel.Apuesta; double antes = dinero; dinero += 1000; Apostar(yo, 0); despuesCasino = cuadro + 50; };
+                else if (cuadro > despuesCasino && panel == Panel.Apuesta && Una("11b-tragamonedas", true)) despues = SalirCasino;
+                return;
+            }
+            if (ronda == 11 && resta < 100 && !hechas.Contains("12-escopeta"))
+            {
+                Mejora("escopeta").nivel = 1;
+                CambiarHerramienta(4);
+                yo.pos = new Vector3(0, 0, 9);
+                yo.giro = 0;
+                giroX = 14;
+                Atacar();
+                if (Una("12-escopeta", animGolpe > 0.4f)) despues = () => CambiarHerramienta(0);
+                return;
+            }
+            if (ronda == 7 && resta < 100 && Una("13-puerta", true)) { Vista(new Vector3(-Ancho / 2 + 6, 2, ZPuerta - 3), new Vector3(-Ancho / 2, 1.5f, ZPuerta)); return; }
             if (Una("06-pausa", ronda == 2 && resta < 100)) { panel = Panel.Menu; despues = () => { volverAjustes = Panel.Menu; panel = Panel.Ajustes; }; }
             else if (Una("07-ajustes", panel == Panel.Ajustes)) despues = () => panel = Panel.Ninguno;
             if (Una("10-movil", ronda == 6 && resta < 80 && objTipo > 0)) tactil = true;
@@ -112,7 +132,7 @@ public partial class Juego
             if (Una("03-descanso", ronda == 4)) return;
             if (ronda == 8 && !hechas.Contains("05b-construir"))
             {
-                if (!enCiudad) { IrCiudad(); double antes = dinero; dinero = 1e9; int[] plano = { 1, 2, 0, 4, 3, 1, 5, 1, 2, 0 }; for (int i = 0; i < plano.Length; i++) Construir(i, plano[i]); dinero = antes; esperaDescanso = cuadro + 10; }
+                if (!enCiudad) { IrCiudad(); double antes = dinero; dinero = 1e9; int[] plano = { 1, 2, 0, 4, 3, 1, 5, 1, 2, 0 }; for (int i = 0; i < plano.Length; i++) Construir(i, plano[i], yo); dinero = antes; esperaDescanso = cuadro + 10; }
                 else if (cuadro > esperaDescanso && Una("05-ciudad", true)) despues = () => { parcela = 12; panel = Panel.Construir; };
                 else if (cuadro > esperaDescanso + 12 && Una("05b-construir", panel == Panel.Construir)) despues = SalirCiudad;
                 return;
@@ -146,13 +166,13 @@ public partial class Juego
         for (int vez = 0; vez < 60; vez++)
         {
             var sala = Mejora("sala");
-            double meta = sala.nivel < sala.max && ronda >= Desbloqueo(sala) ? sala.Coste : double.MaxValue;
+            double meta = sala.nivel < sala.max && ronda >= Desbloqueo(sala) ? Coste(sala) : double.MaxValue;
             if (Comprar(sala)) continue;
             Up barata = null;
             foreach (var u in mejoras)
             {
-                if (u.nivel >= u.max || !Abierta(u) || ronda < Desbloqueo(u) || u == sala || u.Coste > meta * 0.45 || u.Coste > dinero) continue;
-                if (barata == null || u.Coste * (u.cat == "comprar" ? 0.35 : 1) < barata.Coste * (barata.cat == "comprar" ? 0.35 : 1)) barata = u;
+                if (u.nivel >= u.max || !Abierta(u) || ronda < Desbloqueo(u) || u == sala || Coste(u) > meta * 0.45 || Coste(u) > dinero) continue;
+                if (barata == null || Coste(u) * (u.cat == "comprar" ? 0.35 : 1) < Coste(barata) * (barata.cat == "comprar" ? 0.35 : 1)) barata = u;
             }
             if (barata == null || !Comprar(barata)) return;
         }
@@ -171,13 +191,15 @@ public partial class Juego
         }
         if (Una("red-" + quien, t > 26 && fase == Jugando_))
         {
-            if (otro != null) Vista(otro.avatar.position + new Vector3(2.2f, 2.3f, -3f), otro.avatar.position + Vector3.up);
+            if (otro != null) Vista(otro.avatar.position + otro.avatar.forward * 2.3f + Vector3.up * 1.6f, otro.avatar.position + Vector3.up * 1.05f);
         }
+        // Cada uno con su plata: el invitado se compra fuerza y solo baja la suya
+        if (esInvitado && fase == Descanso_ && !hechas.Contains("compra")) { hechas.Add("compra"); PedirCompra(Mejora("fuerza")); }
         Una("red-" + quien + "-descanso", fase == Descanso_ && t > 48);
         if (Time.realtimeSinceStartup >= proximoLog)
         {
             proximoLog = Time.realtimeSinceStartup + 5;
-            Debug.Log("PRUEBA " + quien + " t=" + (int)t + " jugadores=" + Jugadores + " fase=" + fase + " ronda=" + ronda + " bichos=" + bichos.Count + " mochila=" + (Llevo(false) + Llevo(true)) + " vendido=" + Num(vendido));
+            Debug.Log("PRUEBA " + quien + " t=" + (int)t + " jugadores=" + Jugadores + " fase=" + fase + " ronda=" + ronda + " bichos=" + bichos.Count + " mochila=" + (Llevo(false) + Llevo(true)) + " vendido=" + Num(vendido) + " dinero=" + Num(dinero) + " fuerza=" + N("fuerza") + (otro != null ? " otro=" + Num(otro.dinero) + "/" + otro.Nivel("fuerza") : "") + " servidor=" + red.Servidor);
         }
         if (t > (esInvitado ? 56 : 66)) Application.Quit();
     }
@@ -235,7 +257,7 @@ public partial class Juego
 
     Vector2 Bot()
     {
-        if (fase != Jugando_ || enCiudad) return Vector2.zero;
+        if (fase != Jugando_ || enCiudad || enCasino) return Vector2.zero;
 
         int gel = Llevo(false), cubos = Llevo(true);
         if (cubos > 0 && (gel == 0 || cubos + gel >= Capacidad))
