@@ -93,6 +93,8 @@ public partial class Juego
     }
 
     Action despues;
+    double deudaAntes;
+    bool pruebaPrestamo;
     int despuesCasino;
     float esperaDescanso;
     int ultimaFase = -1;
@@ -110,11 +112,23 @@ public partial class Juego
         {
             ultimaFase = fase;
             if (fase != Jugando_)
-                Debug.Log("PRUEBA fin ronda=" + (fase == Derrota_ ? ronda : ronda - 1) + " fase=" + fase + " vendido=" + (int)vendido + " cuota=" + (long)Cuotas[Mathf.Clamp(ronda - 2, 0, RondaFinal - 1)] +
+                Debug.Log("PRUEBA fin ronda=" + (fase == Derrota_ ? ronda : ronda - 1) + " fase=" + fase + " vendido=" + (int)vendido + " cuota=" + (long)Cuotas[Mathf.Clamp(ronda - 2, 0, RondaFinal - 1)] + " vendidoExacto=" + (long)vendido + " tipos=" + TiposCon(nivelSala) +
                     " dinero=" + Num(dinero) + " sala=" + nivelSala + " suelo=" + suelo.Count + " mochila=" + Llevo(false) + "+" + Llevo(true) + " pos=" + yo.pos + " min=" + (int)(tiempoJugado / 60) + " fuerza=" + N("fuerza"));
+        }
+        if (pruebaPrestamo && fase == Jugando_ && resta < 1)
+        {
+            pruebaPrestamo = false;
+            Debug.Log("PRUEBA juanito cobro " + (long)(deudaAntes - deuda) + " de " + (long)(vendido * Cuotita) + " vendido=" + (long)vendido);
+            vendido = 0;
+            pruebaDerrota = false;
+            TerminarRonda();
+            pruebaDerrota = true;
+            return;
         }
         if (fase == Jugando_)
         {
+            if (ronda == 16 && resta < 110 && !hechas.Contains("14-gelatinas")) { Lineup(); Una("14-gelatinas", true); Vista(new Vector3(0, 6.5f, 8), new Vector3(0, 0, 16)); return; }
+            if (ronda == 14 && resta < 100 && imanes.Count > 0 && Time.time > imanes[0].fin - 6 && Una("15-iman", true)) { Vista(imanes[0].pos + new Vector3(0, 7, -9), imanes[0].pos); return; }
             Una("02-juego", resta < 120 && animGolpe > 0.3f);
             if (ronda == 10 && resta < 110 && !hechas.Contains("11b-tragamonedas"))
             {
@@ -143,6 +157,16 @@ public partial class Juego
         if (enFoto > 0) return;
         if (fase == Descanso_)
         {
+            if (prestado)
+            {
+                if (cuadro < esperaDescanso || Una("16-prestamo", true)) return;
+                // Se juega un rato para ver que Juanito va cobrando
+                deudaAntes = deuda;
+                pruebaPrestamo = true;
+                EmpezarRonda();
+                resta = 45;
+                return;
+            }
             // Compra, construye y sigue
             if (Una("03-descanso", ronda == 4)) return;
             if (ronda == 8 && !hechas.Contains("05b-construir"))
@@ -172,7 +196,12 @@ public partial class Juego
         }
         else if (fase == Derrota_)
         {
-            if (!Una("08-derrota", true)) { ReiniciarRondas(); Debug.Log("PRUEBA tras perder ronda=" + ronda + " dinero=" + dinero + " sala=" + nivelSala); Application.Quit(); }
+            // Primero se pide el prestamo; perdiendo otra vez hay quiebra
+            if (!prestado)
+            {
+                if (!Una("08-derrota", true)) { PedirPrestamo(); Debug.Log("PRUEBA prestamo deuda=" + (long)deuda + " dinero=" + (long)dinero); esperaDescanso = cuadro + 10; }
+            }
+            else if (!Una("17-quiebra", true)) { ReiniciarRondas(); Debug.Log("PRUEBA tras perder ronda=" + ronda + " dinero=" + dinero + " sala=" + nivelSala); Application.Quit(); }
         }
     }
 
@@ -224,9 +253,9 @@ public partial class Juego
     {
         foreach (var b in bichos) Destroy(b.t.gameObject);
         bichos.Clear();
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < NumTipos; i++)
         {
-            var b = CrearBicho(i, false, new Vector3((i - 2.5f) * 1.35f, 0, 57), siguienteId++);
+            var b = CrearBicho(i, false, new Vector3((i % 8 - 3.5f) * 2.1f, 0, 14 + i / 8 * 3.5f), siguienteId++);
             b.t.rotation = Quaternion.identity;
             b.salto = 3.5f;
         }
@@ -315,18 +344,17 @@ public partial class Juego
             return Vector2.zero;
         }
 
-        int zona = 0;
         double dps = Math.Max(Dano / Intervalo, Tiene("rayo") ? RayoDps : 0);
-        // Como una persona: la zona que mas dinero da por segundo, contando golpes y paseo
-        double mejorRitmo = 0;
-        for (int z = 0; z <= nivelSala; z++)
-        {
-            double ritmo = ValorBicho[z] / (VidaBicho[z] / dps + 1 + Plano(new Vector3(0, 0, ZonaZ[z].x + 2), trits[trit].pos) / 25);
-            if (VidaBicho[z] <= dps * 6 && ritmo > mejorRitmo) { mejorRitmo = ritmo; zona = z; }
-        }
+        if (Tiene("cebo") && Time.time >= imanListo && bichos.Count > 10) UsarIman();
         CambiarHerramienta(Tiene("rayo") && RayoDps > Dano / Intervalo ? 2 : 0);
-        Bicho bicho = null; float db = 999;
-        foreach (var b in bichos) { float d = Plano(b.t.position, yo.pos); if (b.tipo == zona && d < db) { db = d; bicho = b; } }
+        // Como una persona: la gelatina que mas dinero da por segundo, contando golpes y paseo
+        Bicho bicho = null; double mejorRitmo = 0;
+        foreach (var b in bichos)
+        {
+            double ritmo = ValorBicho[b.tipo] * (b.oro ? 10 : 1) / (b.hp / dps + 0.6 + Plano(b.t.position, yo.pos) / 8 + Plano(b.t.position, trits[trit].pos) / 25);
+            if (ritmo > mejorRitmo) { mejorRitmo = ritmo; bicho = b; }
+        }
+        float db = bicho == null ? 999 : Plano(bicho.t.position, yo.pos);
         giroX = 18;
         if (bicho != null)
         {
@@ -336,7 +364,7 @@ public partial class Juego
             if (yo.herramienta == 2) yo.usando = true; else Atacar();
             return Vector2.zero;
         }
-        var centro = new Vector3(0, 0, ZonaZ[zona].x + 2);
+        var centro = new Vector3(0, 0, ZGelatinas + 3);
         return gel > 0 ? IrADepositar(trit, trits[trit].pos) : Ir(centro, centro);
     }
 }

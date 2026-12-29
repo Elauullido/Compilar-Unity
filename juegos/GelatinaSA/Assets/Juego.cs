@@ -12,7 +12,7 @@ public partial class Juego : MonoBehaviour
     class Jugador
     {
         public int id, herramienta; public string nombre = ""; public Vector3 pos = new Vector3(0, 0, 1.8f), meta; public float giro;
-        public readonly List<Cosa> carga = new List<Cosa>(); public readonly int[] cuenta = new int[12];
+        public readonly List<Cosa> carga = new List<Cosa>(); public readonly int[] cuenta = new int[NumTipos * 2]; public float tIman;
         public float tGolpe, tAgarre, tAspira, tApuesta; public bool usando; public Transform avatar; public Red.Conexion con;
         public double dinero;
         // Las mejoras propias de cada invitado (las del jugador local viven en la lista de mejoras)
@@ -32,11 +32,6 @@ public partial class Juego : MonoBehaviour
     }
     class Hueco { public Vector3 pos; public string mejora; public Transform raiz; }
 
-    static readonly string[] NombreBicho = { "Lima", "Chicle", "Glaciar", "Uva", "Lava", "Galaxia" };
-    static readonly double[] VidaBicho = { 2, 14, 75, 380, 1800, 8000 };
-    static readonly double[] ValorBicho = { 10, 24, 60, 140, 320, 700 };
-    // Franja de la nave (z minimo, z maximo) donde vive cada tipo
-    static readonly Vector2[] ZonaZ = { new Vector2(11, 18), new Vector2(19, 27), new Vector2(28, 35), new Vector2(36, 43), new Vector2(44, 51), new Vector2(52, 59) };
     // Las franjas de los lados son para maquinas: ahi no salen gelatinas
     const float Franja = 6;
     static readonly float[] Anchos = { 30, 36, 42, 48, 54, 60 };
@@ -74,7 +69,6 @@ public partial class Juego : MonoBehaviour
     readonly List<Cartel> carteles = new List<Cartel>();
     readonly List<Trozo> trozos = new List<Trozo>();
     float animGolpe, tGuardar, temblor, tAire, tZap;
-    readonly float[] tSpawn = new float[6];
     int siguienteId = 1;
 
     // De quien son las mejoras propias que se estan usando (null: las mias)
@@ -106,7 +100,6 @@ public partial class Juego : MonoBehaviour
     float TiempoTrit => 0.5f * Mathf.Pow(0.82f, N("trit")) * Mathf.Pow(0.97f, Edificios(3));
     double MultValor => (1 + 0.15 * N("valor")) / (1 + 0.5 * (Jugadores - 1)) * (1 + 0.02 * Edificios(2) + 0.06 * Edificios(4));
     float ProbDoble => 0.06f * N("doble");
-    int MaxBichos => 9 + N("poblacion");
     float Reaparicion => 1.0f * Mathf.Pow(0.88f, N("cria"));
     float ProbOro => 0.015f + 0.008f * N("oro");
 
@@ -246,6 +239,7 @@ public partial class Juego : MonoBehaviour
         }
         AnimarCiudad();
         AnimarCasino();
+        AnimarImanes(dt);
         Suavizar(dt);
         AnimarEscaparate();
         AnimarBichos(dt);
@@ -302,25 +296,12 @@ public partial class Juego : MonoBehaviour
     }
 
     // ---------- Gelatinas ----------
-    Vector3 PuntoEn(int z)
-    {
-        float x = Ancho / 2 - Franja - 0.7f;
-        for (int intento = 0; ; intento++)
-        {
-            var p = new Vector3(UnityEngine.Random.Range(-x, x), 0, UnityEngine.Random.Range(ZonaZ[z].x, Mathf.Min(ZonaZ[z].y, Largo - 1)));
-            bool libre = true;
-            foreach (var t in trits) if (Plano(p, t.pos) < 3 || Plano(p, t.salida) < 2) libre = false;
-            foreach (var h in huecos) if (Plano(p, h.pos) < 3) libre = false;
-            if (libre || intento > 8) return p;
-        }
-    }
-
     Bicho CrearBicho(int z, bool oro, Vector3 pos, int id)
     {
         var b = new Bicho { id = id, tipo = z, oro = oro };
-        b.max = b.hp = VidaBicho[z] * (oro ? 2 : 1);
+        b.max = b.hp = VidaBicho[z] * (oro ? 2 : 1) * DurezaRonda;
         b.t = Grupo("Bicho", pos);
-        b.t.localScale = Vector3.one * (0.95f + z * 0.1f);
+        b.t.localScale = Vector3.one * (0.95f + z * 0.045f);
         b.meta = pos;
         b.salto = UnityEngine.Random.value * 6;
         b.cuerpo = ModeloBicho(z, oro, b.t);
@@ -328,30 +309,15 @@ public partial class Juego : MonoBehaviour
         return b;
     }
 
-    void Aparecer(float dt)
-    {
-        for (int z = 0; z <= nivelSala; z++)
-        {
-            int n = 0;
-            foreach (var b in bichos) if (b.tipo == z) n++;
-            tSpawn[z] += dt;
-            if (n < MaxBichos && tSpawn[z] >= Reaparicion / (n < 3 ? 3 : 1) && suelo.Count < 70)
-            {
-                tSpawn[z] = 0;
-                CrearBicho(z, UnityEngine.Random.value < ProbOro, PuntoEn(z), siguienteId++);
-            }
-        }
-    }
-
     void AnimarBichos(float dt)
     {
         foreach (var b in bichos)
         {
             b.salto += dt * 3.2f;
-            if (b.salto > Mathf.PI * 2) { b.salto -= Mathf.PI * 2; if (!esInvitado) b.meta = PuntoEn(b.tipo); }
+            if (b.salto > Mathf.PI * 2) { b.salto -= Mathf.PI * 2; if (!esInvitado) b.meta = Paseo(b.t.position); }
             float h = Mathf.Max(0, Mathf.Sin(b.salto));
             if (esInvitado) b.t.position = Vector3.Lerp(b.desde, b.meta, Tramo(b.tMeta));
-            else if (h > 0) b.t.position = Vector3.MoveTowards(b.t.position, b.meta, dt * 1.1f);
+            else if (!Atraer(b, dt) && h > 0) b.t.position = Vector3.MoveTowards(b.t.position, b.meta, dt * 1.1f);
             var mira = b.t.position - yo.pos; mira.y = 0;
             if (mira.sqrMagnitude > 0.01f) b.t.rotation = Quaternion.Slerp(b.t.rotation, Quaternion.LookRotation(mira), dt * 3);
             b.dolor = Mathf.Max(0, b.dolor - dt * 4);
@@ -542,10 +508,12 @@ public partial class Juego : MonoBehaviour
     {
         double v = Math.Max(1, Math.Round(c.valor * MultValor));
         var quien = vendedor ?? PorId(c.dueno);
-        if (quien != null) quien.dinero += v;
+        // Juanito cobra antes que nadie
+        double neto = CobrarJuanito(v);
+        if (quien != null) quien.dinero += neto;
         else
         {
-            double parte = v / (1 + otros.Count);
+            double parte = neto / (1 + otros.Count);
             yo.dinero += parte;
             foreach (var o in otros.Values) o.dinero += parte;
         }

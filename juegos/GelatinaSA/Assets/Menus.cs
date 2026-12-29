@@ -59,6 +59,8 @@ public partial class Juego
     void OnGUI()
     {
         if (muerto || tRedondo == null) return;
+        // El bot no necesita dibujar la interfaz salvo para las fotos
+        if (prueba && !pruebaRed && listo && jugando && enFoto == 0 && cortina < 0) return;
         GUI.matrix = Matrix4x4.Scale(new Vector3(Escala, Escala, 1));
         if (!listo) { PantallaCarga(); return; }
         if (sCampo == null)
@@ -364,8 +366,15 @@ public partial class Juego
         if (Tarjeton(new Rect(W / 2 - 444, 226, 280, 340), "CIUDAD", "Construye tu ciudadcita", Morado, 105, "1")) IrALaCiudad();
         if (Tarjeton(new Rect(W / 2 - 140, 226, 280, 340), "TIENDA", "Herramientas y mejoras", Cielo, 100, "2")) AbrirTienda();
         if (Tarjeton(new Rect(W / 2 + 164, 226, 280, 340), "CONTINUAR", esInvitado ? "Lo decide el anfitrión" : "Jugar la ronda " + ronda, esInvitado ? Gris : Lima, -1, "Enter")) Continuar();
-        Texto(new Rect(0, 590, W, 28), "Las mejoras duran hasta que pierdas. La ciudad, para siempre.", 18, Apagado);
-        if (Boton(new Rect(W / 2 - 130, 632, 260, 56), "Menú principal", Gris, (int)Ico.Puerta)) Transicion("Menú principal", () => { Guardar(); Salir(""); });
+        var menu = new Rect(W / 2 - 130, 632, 260, 56);
+        if (deuda > 0)
+        {
+            Texto(new Rect(0, 586, W, 28), "Debes $" + Num(deuda) + " a Juanito (se lleva el 5% de cada venta). Si pierdes debiendo, se borra todo.", 18, Naranja);
+            menu.x = W / 2 - 290;
+            if (Boton(new Rect(W / 2 + 10, 632, 320, 56), "Pagar todo: $" + Num(deuda), Lima, (int)Ico.Moneda, dinero >= deuda)) PedirPago();
+        }
+        else Texto(new Rect(0, 590, W, 28), "Las mejoras duran hasta que pierdas. La ciudad, para siempre.", 18, Apagado);
+        if (Boton(menu, "Menú principal", Gris, (int)Ico.Puerta)) Transicion("Menú principal", () => { Guardar(); Salir(""); });
     }
 
     void IrALaCiudad() => Transicion("Rumbo a tu ciudad", IrCiudad);
@@ -393,14 +402,26 @@ public partial class Juego
         Fondo(new Rect(0, 0, W, 720), new Color(0.2f, 0.01f, 0.07f, 0.78f));
         var r = new Rect(W / 2 - 330, 130, 660, 500);
         Carta(r, Noche, 28);
-        Cintillo(W / 2, 90, 440, "¡PERDISTE!", Rojo, 52);
-        Texto(new Rect(r.x, r.y + 86, r.width, 34), "Don Chancho se quedó con la fábrica", 22, Crema);
-        Titular(new Rect(r.x, r.y + 132, r.width, 60), "Llegaste a la ronda " + ronda, 40, Dorado);
-        Barra(new Rect(r.x + 80, r.y + 206, r.width - 160, 36), (float)(vendido / Cuota), Rojo);
-        Texto(new Rect(r.x + 80, r.y + 206, r.width - 160, 36), "$" + Num(vendido) + " de $" + Num(Cuota), 20, Crema, TextAnchor.MiddleCenter, true, 2);
-        if (esInvitado) Texto(new Rect(r.x, r.y + 290, r.width, 40), "Esperando al anfitrión...", 24, Dorado);
-        else if (Boton(new Rect(r.x + 90, r.y + 276, 480, 76), "Empezar desde la ronda 1", Lima, (int)Ico.Girar)) Reintentar();
-        if (Boton(new Rect(r.x + 90, r.y + 372, 480, 66), "Menú principal", Gris, (int)Ico.Puerta)) Transicion("Menú principal", () => { if (!esInvitado) ReiniciarRondas(); Salir(""); });
+        Cintillo(W / 2, 90, 440, quiebra ? "¡EN QUIEBRA!" : "¡PERDISTE!", Rojo, 52);
+        Texto(new Rect(r.x, r.y + 86, r.width, 34), quiebra ? "No le pagaste a Juanito: se llevó todo, hasta tu ciudad" : "Don Chancho se quedó con la fábrica", 22, Crema);
+        Titular(new Rect(r.x, r.y + 126, r.width, 60), "Llegaste a la ronda " + ronda, 38, Dorado);
+        Barra(new Rect(r.x + 80, r.y + 194, r.width - 160, 36), (float)(vendido / Cuota), Rojo);
+        Texto(new Rect(r.x + 80, r.y + 194, r.width - 160, 36), "$" + Num(vendido) + " de $" + Num(Cuota), 20, Crema, TextAnchor.MiddleCenter, true, 2);
+        float y = r.y + 252;
+        if (esInvitado) { Texto(new Rect(r.x, y + 20, r.width, 40), prestado ? "Esperando al anfitrión..." : "El anfitrión decide si piden prestado...", 22, Dorado); y += 100; }
+        else
+        {
+            if (!prestado)
+            {
+                if (Boton(new Rect(r.x + 60, y, 540, 64), "Pedir prestado a tu primo Juanito", Naranja, (int)Ico.Moneda)) PedirPrestamo();
+                Texto(new Rect(r.x, y + 68, r.width, 24), "Presta $" + Num(Prestable) + " y devuelves $" + Num(Math.Ceiling(Prestable * (1 + Interes))) + ". Repites esta ronda.", 17, Crema);
+                Texto(new Rect(r.x, y + 90, r.width, 22), "Solo una vez. Si pierdes sin pagarle, se borra todo.", 15, Apagado);
+                y += 118;
+            }
+            if (Boton(new Rect(r.x + 90, y, 480, 56), "Empezar desde la ronda 1", Lima, (int)Ico.Girar)) Reintentar();
+            y += 66;
+        }
+        if (Boton(new Rect(r.x + 90, y, 480, 54), "Menú principal", Gris, (int)Ico.Puerta)) Transicion("Menú principal", () => { if (!esInvitado) ReiniciarRondas(); Salir(""); });
     }
 
     void Reintentar() { if (!esInvitado) Transicion("Ronda 1", () => { ReiniciarRondas(); EmpezarRonda(); }); }

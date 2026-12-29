@@ -42,9 +42,9 @@ jobs:
           sudo chmod +x "$APP/GelatinaSA"
           sudo chown -R "$USER" "$APP"
           mkdir -p capturas
-          timeout 1800 xvfb-run -a -s "-screen 0 1280x720x24" "$APP/GelatinaSA" -prueba "$PWD/capturas" \
+          timeout 4200 xvfb-run -a -s "-screen 0 1280x720x24" "$APP/GelatinaSA" -prueba "$PWD/capturas" \
             -screen-width 1280 -screen-height 720 -screen-fullscreen 0 -logFile "$PWD/capturas/juego.log" || true
-          grep -E -A8 "PRUEBA|Exception" capturas/juego.log | grep -E "PRUEBA|Exception|^ +at |\(at " | head -100 > capturas/resumen.txt || true
+          grep -E -A8 "PRUEBA|Exception" capturas/juego.log | grep -E "PRUEBA|Exception|^ +at |\(at " | head -200 > capturas/resumen.txt || true
           # Prueba en linea: un anfitrion y un invitado en la misma sala
           jugar() { timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" "$APP/GelatinaSA" -prueba "$PWD/capturas" "$@" -screen-width 960 -screen-height 540 -screen-fullscreen 0; }
           jugar -crear -logFile "$PWD/capturas/anfitrion.log" &
@@ -91,6 +91,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view gelatina-v6 >/dev/null 2>&1 || gh release create gelatina-v6 --target "$GITHUB_SHA" --latest=false \
+          gh release view gelatina-v7 >/dev/null 2>&1 || gh release create gelatina-v7 --target "$GITHUB_SHA" --latest=false \
             --title "Gelatina S.A." --notes "APK para Android y ZIP para Windows (descomprimir y abrir GelatinaSA.exe). Cooperativo de hasta 4 con codigo de sala."
-          gh release upload gelatina-v6 salida/GelatinaSA.apk salida/GelatinaSA-Windows.zip --clobber
+          gh release upload gelatina-v7 salida/GelatinaSA.apk salida/GelatinaSA-Windows.zip --clobber

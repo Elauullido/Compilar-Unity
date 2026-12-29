@@ -6,10 +6,9 @@ using UnityEngine;
 public partial class Juego
 {
     const int Sala_ = 0, Jugando_ = 1, Descanso_ = 2, Derrota_ = 3, Victoria_ = 4;
-    const int RondaFinal = 20;
-    static readonly double[] Cuotas = {
-        100, 300, 550, 900, 1300, 2000, 3000, 6000, 14000, 35000,
-        60000, 110000, 170000, 260000, 500000, 900000, 1500000, 2200000, 2800000, 3200000 };
+    const int RondaFinal = 50;
+    // Cuota de cada ronda, calibrada con el bot de pruebas
+    static readonly double[] Cuotas = Serie(100, 1.22, RondaFinal);
 
     int ronda = 1, fase = Sala_, mejorRonda = 1;
     float resta;
@@ -38,7 +37,7 @@ public partial class Juego
             EntrarFase(final ? Victoria_ : Descanso_);
         }
         else if (prueba && !pruebaDerrota) { ronda++; EntrarFase(Descanso_); }
-        else EntrarFase(Derrota_);
+        else { Embargar(); EntrarFase(Derrota_); }
         Guardar();
     }
 
@@ -49,6 +48,8 @@ public partial class Juego
         tiempoJugado = 0;
         ronda = 1;
         ganado = false;
+        deuda = 0;
+        prestado = quiebra = false;
         foreach (var u in mejoras) u.nivel = 0;
         foreach (var o in otros.Values) { o.dinero = 0; o.niveles.Clear(); }
         pagos.Clear();
@@ -65,7 +66,7 @@ public partial class Juego
         foreach (var c in suelo) Destroy(c.t.gameObject);
         suelo.Clear();
         var jugadores = new List<Jugador>(otros.Values) { yo };
-        foreach (var j in jugadores) { foreach (var c in j.carga) if (c.t != null) Destroy(c.t.gameObject); j.carga.Clear(); j.herramienta = 0; Array.Clear(j.cuenta, 0, 12); }
+        foreach (var j in jugadores) { foreach (var c in j.carga) if (c.t != null) Destroy(c.t.gameObject); j.carga.Clear(); j.herramienta = 0; Array.Clear(j.cuenta, 0, j.cuenta.Length); }
         foreach (var t in trits)
         {
             foreach (var lista in new IEnumerable<Cosa>[] { t.cola, t.bandeja, t.enCinta }) foreach (var c in lista) if (c.t != null) Destroy(c.t.gameObject);

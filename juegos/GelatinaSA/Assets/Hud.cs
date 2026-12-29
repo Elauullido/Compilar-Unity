@@ -98,24 +98,24 @@ public partial class Juego
 
         // Mochila: que llevas y cuanto
         int total = Llevo(false) + Llevo(true);
-        int tipos = 0; for (int i = 0; i < 12; i++) if (yo.cuenta[i] > 0) tipos++;
+        int tipos = 0; for (int i = 0; i < NumTipos * 2; i++) if (yo.cuenta[i] > 0) tipos++;
         bool llena = total >= Capacidad;
-        var m = new Rect(16, 88, 262, 66 + 60 * ((tipos + 3) / 4));
+        var m = new Rect(16, 88, 262, 66 + 42 * ((tipos + 5) / 6));
         Carta(m, Noche, 20);
         Dib(Ico.Mochila, new Rect(m.x + 14, m.y + 10, 30, 30), llena ? Naranja : Crema);
         Texto(new Rect(m.x + 52, m.y + 10, 196, 30), (llena ? "¡LLENA!  " : "") + total + " / " + Capacidad, 22, llena ? Naranja : Crema, TextAnchor.MiddleLeft, true);
         Barra(new Rect(m.x + 14, m.y + 44, m.width - 28, 14), total / (float)Capacidad, llena ? Naranja : Cielo);
         int n = 0;
-        for (int i = 0; i < 12; i++)
+        for (int i = 0; i < NumTipos * 2; i++)
         {
             if (yo.cuenta[i] == 0) continue;
-            var r = new Rect(m.x + 12 + (n % 4) * 60, m.y + 64 + (n / 4) * 60, 56, 56);
-            Redondo(r, Tinta, 14);
-            Redondo(new Rect(r.x + 2, r.y + 2, 52, 52), Uva, 12);
-            GUI.DrawTexture(new Rect(r.x + 4, r.y + 1, 48, 48), iconos[i]);
-            Texto(new Rect(r.x, r.y + 34, 52, 22), yo.cuenta[i].ToString(), 18, Crema, TextAnchor.MiddleRight, true, 2);
+            var r = new Rect(m.x + 12 + (n % 6) * 40, m.y + 64 + (n / 6) * 42, 38, 40);
+            Redondo(r, Uva, 10);
+            GUI.DrawTexture(new Rect(r.x + 1, r.y - 1, 36, 36), iconos[i]);
+            Texto(new Rect(r.x - 4, r.y + 22, 42, 20), yo.cuenta[i].ToString(), 15, Crema, TextAnchor.MiddleRight, true, 2);
             n++;
         }
+        if (deuda > 0) Pildora(147, m.yMax + 10, "Debes $" + Num(deuda) + " a Juanito", 15, Naranja);
     }
 
     static int IconoArma(int h) => h < 3 ? 100 + h : 109 + h;
@@ -147,6 +147,7 @@ public partial class Juego
         if (objTexto != "") Aviso(392, objTexto, objTipo > 0 ? Crema : Naranja, !tactil && objTipo > 0 ? "E" : "");
         Pildora(W / 2, tactil ? 112 : 556, enCasino ? "Acércate a una máquina para apostar. La puerta de atrás te devuelve a la fábrica." : Pista(), 17, Crema);
         if (red != null && otros.Count > 0) Equipo();
+        if (!tactil && Tiene("cebo") && !enCasino) Pildora(W - 150, 676, Time.time >= imanListo ? "Q · Imán listo" : "Imán en " + Mathf.CeilToInt(imanListo - Time.time) + " s", 18, Time.time >= imanListo ? Rosa : Apagado);
         if (Time.time < avisoHasta) Titular(new Rect(0, 150, W, 50), aviso, 28, Dorado);
 
         float t = Time.unscaledTime - rondaDesde;
@@ -184,6 +185,14 @@ public partial class Juego
             Circulo(g, 80, Alfa(Tinta, 0.6f));
             Circulo(g, 72, dedoGolpe >= 0 ? Dorado : Alfa(Rojo, 0.92f));
             Titular(new Rect(g.x - 80, g.y - 18, 160, 36), yo.herramienta == 0 ? "GOLPEAR" : yo.herramienta == 1 ? "ASPIRAR" : yo.herramienta == 3 ? "CORTAR" : yo.herramienta == 5 ? "LANZAR" : "DISPARAR", 22, Crema);
+        }
+        if (Tiene("cebo") && !enCiudad && !enCasino)
+        {
+            var q = new Vector2(W + BotonIman.x, BotonIman.y);
+            bool listoIman = Time.time >= imanListo;
+            Circulo(q, 54, Alfa(Tinta, 0.6f));
+            Circulo(q, 48, listoIman ? Alfa(Rosa, 0.95f) : Alfa(Gris, 0.8f));
+            Titular(new Rect(q.x - 54, q.y - 18, 108, 36), listoIman ? "IMÁN" : Mathf.CeilToInt(imanListo - Time.time) + " s", 20, Crema);
         }
         var e = new Vector2(W + BotonE.x, BotonE.y);
         Circulo(e, 66, Alfa(Tinta, 0.6f));

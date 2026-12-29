@@ -100,7 +100,7 @@ public partial class Juego
         yo.tAgarre = Time.time + CadaAgarre * 0.9f;
         red.Todos("D " + Donde() + " " + destino);
         bool hueco = destino >= 10;
-        for (int i = hueco ? 1 : 0; i < 12; i += 2)
+        for (int i = hueco ? 1 : 0; i < NumTipos * 2; i += 2)
         {
             if (yo.cuenta[i] == 0) continue;
             yo.cuenta[i]--;
@@ -154,7 +154,7 @@ public partial class Juego
                 if (a[0] == "-") { Irse(j); continue; }
                 if (a[0] == "N") { j.nombre = a[1]; continue; }
                 actual = j;
-                if (a[0] == "P" || a[0] == "G" || a[0] == "A" || a[0] == "D" || a[0] == "R")
+                if (a[0] == "P" || a[0] == "G" || a[0] == "A" || a[0] == "D" || a[0] == "R" || a[0] == "Q")
                 {
                     // Cada accion trae donde estaba quien la hizo
                     var p = new Vector3(Lf(a[1]), 0, Lf(a[2]));
@@ -170,6 +170,8 @@ public partial class Juego
                     case "A": Agarrar(j, int.Parse(a[5])); break;
                     case "D": Depositar(j, int.Parse(a[5])); break;
                     case "R": Apostar(j, int.Parse(a[5])); break;
+                    case "Q": PonerIman(j); break;
+                    case "J": PagarTodo(j); break;
                     case "C": Construir(int.Parse(a[1]), int.Parse(a[2]), j); break;
                     case "B": if (porId.ContainsKey(a[1])) Comprar(porId[a[1]], j); break;
                 }
@@ -237,7 +239,7 @@ public partial class Juego
         s.Append('~');
         foreach (var j in otros.Values.Concat(new[] { yo }))
         {
-            var n = new int[12];
+            var n = new int[NumTipos * 2];
             foreach (var c in j.carga) n[Clase(c)]++;
             s.Append(j.con == null ? "" : j.con.clave).Append(',').Append(j.id).Append(',').Append(F(j.pos.x)).Append(',').Append(F(j.pos.z)).Append(',').Append(F(j.giro)).Append(',')
              .Append(j.herramienta).Append(',').Append(Limpio(j.nombre)).Append(',').Append(string.Join(".", n.Select(x => x.ToString()).ToArray())).Append(',')
@@ -247,7 +249,7 @@ public partial class Juego
         s.Append('~').Append(string.Join(",", trits.Select(t => t.cola.Count.ToString()).ToArray())).Append('~');
         foreach (var r in robots.Concat(cazadores))
             s.Append(cazadores.Contains(r) ? 1 : 0).Append(',').Append(F(r.t.position.x)).Append(',').Append(F(r.t.position.z)).Append(',').Append(F(r.t.eulerAngles.y)).Append(';');
-        s.Append('~').Append(ronda).Append('~').Append(ciudad).Append('~').Append(F(tiempoJugado));
+        s.Append('~').Append(ronda).Append('~').Append(ciudad).Append('~').Append(F(tiempoJugado)).Append('~').Append(deuda.ToString("R")).Append('~').Append(prestado ? 1 : 0).Append('~').Append(quiebra ? 1 : 0);
         red.Todos(Apretar(s.ToString()));
     }
 
@@ -266,10 +268,13 @@ public partial class Juego
         ronda = int.Parse(p[10]);
         p[11].CopyTo(0, ciudad, 0, 25);
         tiempoJugado = Lf(p[12]);
+        deuda = Ld(p[13]);
+        prestado = p[14] == "1";
+        quiebra = p[15] == "1";
         int nueva = int.Parse(p[3]);
         if (nueva != fase)
         {
-            if (nueva == Jugando_ && (fase == Derrota_ || ronda == 1)) VaciarFabrica();
+            if (nueva == Jugando_ && (fase == Derrota_ || ronda == 1) || nueva == Descanso_ && fase == Derrota_) VaciarFabrica();
             EntrarFase(nueva);
         }
         var niveles = p[4].Split(',');
@@ -326,7 +331,7 @@ public partial class Juego
             if (a[0] != "" && a[0] == red.miClave)
             {
                 yo.id = int.Parse(a[1]);
-                Array.Copy(n, yo.cuenta, 12);
+                Array.Copy(n, yo.cuenta, yo.cuenta.Length);
                 if (plata > dinero) Sonar(sMoneda, 0.3f, 1);
                 dinero = plata;
                 var mios = a[10].Split('.');
@@ -378,6 +383,7 @@ public partial class Juego
             var a = e.Split(' ');
             int id;
             Jugador j = null;
+            if (a[0] == "q") { CrearIman(new Vector3(Lf(a[1]), 0, Lf(a[2])), Lf(a[3])); continue; }
             if (a[0] != "v")
             {
                 id = int.Parse(a[1]);
