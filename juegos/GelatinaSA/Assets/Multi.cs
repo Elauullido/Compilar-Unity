@@ -50,7 +50,7 @@ public partial class Juego
         }
         catch (Exception e)
         {
-            estadoRed = e is AggregateException ? "Sin conexión a internet" : e.Message;
+            estadoRed = e is IOException ? (crear ? "El servidor no responde, intenta de nuevo" : "Sala no encontrada") : e is AggregateException || e is System.Net.Sockets.SocketException ? "Sin conexión a internet" : e.Message;
             red?.Cerrar();
             red = null;
             esInvitado = false;

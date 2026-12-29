@@ -37,6 +37,9 @@ public partial class Juego
         if (!pruebaRed) return;
         inicioReal = Time.realtimeSinceStartup;
         string codigoAmigo = Argumento("-unirse");
+        // Si el anfitrion se va, el juego vuelve al menu: se comprueba y se cierra
+        if (codigoAmigo != null && yaConectado) { StartCoroutine(VolvioAlMenu()); return; }
+        yaConectado = true;
         yo.nombre = codigoAmigo == null ? "Ana" : "Beto";
         bool ok = Conectar(codigoAmigo == null, codigoAmigo);
         Debug.Log("PRUEBA conectado=" + ok + " " + estadoRed);
@@ -44,6 +47,18 @@ public partial class Juego
         if (codigoAmigo == null) File.WriteAllText(Path.Combine(carpeta, "codigo.txt"), red.Codigo);
         dinero = esInvitado ? 0 : 1000;
         EmpezarSala();
+    }
+
+    static bool yaConectado;
+
+    System.Collections.IEnumerator VolvioAlMenu()
+    {
+        while (!listo) yield return null;
+        yield return new WaitForSecondsRealtime(3);
+        ScreenCapture.CaptureScreenshot(Path.Combine(carpeta, "red-invitado-menu.png"));
+        yield return new WaitForSecondsRealtime(1.5f);
+        Debug.Log("PRUEBA invitado volvio al menu: " + estadoRed + " panel=" + panel);
+        Application.Quit();
     }
 
     bool Una(string nombre, bool condicion)
@@ -187,7 +202,7 @@ public partial class Juego
         if (!esInvitado)
         {
             if (fase == Sala_ && t > 14 && enFoto == 0 && !Una("red-sala", true)) EmpezarRonda();
-            if (fase == Jugando_ && t > 45 && !hechas.Contains("fin")) { hechas.Add("fin"); vendido = Cuota + 1; resta = 1; }
+            if (fase == Jugando_ && t > 45 && !hechas.Contains("fin")) { hechas.Add("fin"); vendido = Cuota + 1; resta = 1; foreach (var j in otros.Values) j.dinero = 500; }
         }
         if (Una("red-" + quien, t > 26 && fase == Jugando_))
         {
