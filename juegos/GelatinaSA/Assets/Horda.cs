@@ -6,7 +6,31 @@ using UnityEngine;
 public partial class Juego
 {
     const int CadaHorda = 5;
-    bool EnHorda => fase == Jugando_ && ronda % CadaHorda == 0;
+    const float AvisoHorda = 5;
+    // Tiempo restante con el que empiezan a atacar; -1 mientras espera a que salgan de la puerta
+    float hordaDesde = -1;
+    bool patioVisitado;
+    bool DiaDeHorda => fase == Jugando_ && ronda % CadaHorda == 0;
+    bool EnHorda => DiaDeHorda && hordaDesde >= 0 && resta <= hordaDesde;
+
+    void PrepararHorda()
+    {
+        patioVisitado = false;
+        int puerta = PuertaActiva;
+        bool seAbreHoy = puerta >= 0 && ronda == 10 * (puerta + 1);
+        hordaDesde = ronda % CadaHorda != 0 || seAbreHoy ? -1 : resta - AvisoHorda;
+    }
+
+    // Anfitrion: el dia que se abre una puerta, la horda espera a que vuelvan del patio
+    void VigilarHorda()
+    {
+        if (!DiaDeHorda || hordaDesde >= 0) return;
+        bool alguienDentro = false;
+        foreach (var j in Todos()) if (j.pos.x < -300) alguienDentro = true;
+        if (alguienDentro) patioVisitado = true;
+        // Si nadie entra, igual llega en el ultimo tramo del dia
+        else if (patioVisitado || resta < 45) hordaDesde = resta - AvisoHorda;
+    }
     float VidaMax => 100 + 25 * N("salud");
     float golpeado = -10;
 

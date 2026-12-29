@@ -90,7 +90,11 @@ public partial class Juego
         Carta(reloj, apuro ? Rojo : Noche, 26);
         Dib(Ico.Reloj, new Rect(reloj.x + 10, reloj.center.y - 14, 28, 28), Crema);
         Titular(new Rect(reloj.x + 36, reloj.y - 1, reloj.width - 40, reloj.height), seg / 60 + ":" + (seg % 60).ToString("00"), 26, Crema);
-        if (red != null) Pildora(cuota.center.x, 96, "Sala " + red.Codigo + "  ·  " + Jugadores + " jugador" + (Jugadores > 1 ? "es" : ""), 15, Cielo);
+        if (red != null)
+        {
+            Pildora(cuota.center.x, 96, "Sala " + CodigoVisible + "  ·  " + Jugadores + " jugador" + (Jugadores > 1 ? "es" : "") + "  ·  " + (tactil ? "toca" : "C") + " para " + (verCodigo ? "ocultar" : "ver"), 15, Cielo);
+            if (tactil && Pulsado(new Rect(cuota.center.x - 180, 80, 360, 34))) verCodigo = !verCodigo;
+        }
         if (panel == Panel.Ninguno)
         {
             if (Boton(new Rect(W - 78, 14, 62, 62), "", Morado, (int)Ico.Pausa)) panel = Panel.Menu;
@@ -147,7 +151,7 @@ public partial class Juego
         Circulo(new Vector2(W / 2, 360), 6, Alfa(Tinta, 0.8f));
         Circulo(new Vector2(W / 2, 360), 3.5f, objTipo > 0 ? Dorado : Crema);
         if (objTexto != "") Aviso(392, objTexto, objTipo > 0 ? Crema : Naranja, !tactil && objTipo > 0 ? "E" : "");
-        Pildora(W / 2, tactil ? 112 : 556, enCasino ? "Acércate a una máquina para apostar. La puerta de atrás te devuelve a la fábrica." : Pista(), 17, Crema);
+        Tutorial();
         if (red != null && otros.Count > 0) Equipo();
         if (!tactil && Tiene("cebo") && !enCasino && !enPatio) Pildora(W - 150, 676, Time.time >= imanListo ? "Q · Imán listo" : "Imán en " + Mathf.CeilToInt(imanListo - Time.time) + " s", 18, Time.time >= imanListo ? Rosa : Apagado);
         if (Time.time < avisoHasta) Titular(new Rect(0, 150, W, 50), aviso, 28, Dorado);
@@ -175,10 +179,12 @@ public partial class Juego
             Barra(f, v, v > 0.5f ? Lima : v > 0.25f ? Dorado : Rojo);
             Texto(new Rect(f.x, f.y - 1, f.width, 20), "Vida " + Mathf.CeilToInt(yo.vida) + " / " + Mathf.RoundToInt(VidaMax), 13, Crema, TextAnchor.MiddleCenter, true, 2);
         }
-        if (EnHorda) Titular(new Rect(0, 84, W, 30), "¡HORDA! Las gelatinas atacan", 24, Rojo);
+        if (EnHorda) Titular(new Rect(0, 118, W, 30), "¡HORDA! Las gelatinas atacan", 24, Rojo);
+        else if (DiaDeHorda && hordaDesde >= 0) Titular(new Rect(0, 236, W, 60), "¡HORDA EN " + Mathf.CeilToInt(resta - hordaDesde) + "!", 48, Rojo);
+        else if (DiaDeHorda) Titular(new Rect(0, 118, W, 30), "La horda llega cuando vuelvan de la puerta", 18, Naranja);
         int puerta = PuertaActiva;
-        if (puerta >= 0 && !enPatio) Pildora(W / 2, EnHorda ? 128 : 92, "Puerta " + (LadoPuerta(puerta) > 0 ? "derecha" : "izquierda") + ": " + Encargo[puerta] + " (hasta el día " + PlazoPatio(puerta) + ")", 15, Dorado);
-        if (enPatio && estrellas.Count > 0) Pildora(W / 2, 92, "Estrellas: " + ayudaEstrellas + " / 8", 18, Dorado);
+        if (puerta >= 0 && !enPatio) Pildora(W / 2, DiaDeHorda ? 156 : 126, "Puerta " + (LadoPuerta(puerta) > 0 ? "derecha" : "izquierda") + ": " + Encargo[puerta] + " (hasta el día " + PlazoPatio(puerta) + ")", 15, Dorado);
+        if (enPatio && estrellas.Count > 0) Pildora(W / 2, 126, "Estrellas: " + ayudaEstrellas + " / 8", 18, Dorado);
         int vendas = porId["vendas"].nivel;
         if (tactil)
         {
@@ -200,7 +206,7 @@ public partial class Juego
         else
         {
             if (vendas > 0) Pildora(130, 676, "V · Vendas: " + vendas, 18, Claro(Rojo, 0.4f));
-            if (PuedeTerminar) Pildora(W / 2, 84 + (EnHorda ? 70 : 34), "T · Cerrar el día ya (cuota cumplida)", 17, Lima);
+            if (PuedeTerminar) Pildora(W / 2, 190, "T · Cerrar el día ya (cuota cumplida)", 17, Lima);
         }
     }
 
@@ -248,15 +254,34 @@ public partial class Juego
         }
     }
 
-    string Pista()
+    // La guia del principio: cada paso sale una sola vez, al costado derecho
+    int tutorial = -1;
+    bool llevabaAlgo;
+    static readonly string[] PasoTutorial = {
+        "Acércate a una gelatina y golpéala",
+        "Recoge la gelatina que quedó en el suelo",
+        "Llévala a la TRITURADORA",
+        "Recoge el cubo de la bandeja",
+        "Vende el cubo en el AGUJERO" };
+
+    void Tutorial()
     {
-        bool llena = Llevo(false) + Llevo(true) >= Capacidad;
-        if (llena && Llevo(false) > 0) return "Mochila llena: lleva las gelatinas a una TRITURADORA";
-        if (Llevo(true) > 0) return "Vende los cubos en el AGUJERO " + (tactil ? "(botón VENDER)" : "(mantén E)");
-        if (Llevo(false) > 0) return "Lleva las gelatinas a la TRITURADORA " + (tactil ? "" : "(mantén E)");
-        foreach (var t in trits) if (t.bandeja.Count > 0 && !Tiene("cinta")) return "Recoge los cubos de la bandeja";
-        if (suelo.Count > 0) return tactil ? "Mira una gelatina del suelo y pulsa AGARRAR" : "Mira una gelatina del suelo y pulsa E";
-        return tactil ? "Acércate a una gelatina y pulsa GOLPEAR" : "Acércate a una gelatina y haz clic";
+        if (tutorial < 0) tutorial = prueba ? 0 : PlayerPrefs.GetInt("tutorial", 0);
+        if (tutorial >= PasoTutorial.Length || enCasino || enPatio || enCiudad) return;
+        int gel = Llevo(false), cubos = Llevo(true);
+        bool listo_ = tutorial == 0 ? suelo.Count > 0 || gel > 0 : tutorial == 1 ? gel > 0 : tutorial == 2 ? llevabaAlgo && gel == 0 : tutorial == 3 ? cubos > 0 || Tiene("cinta") : llevabaAlgo && cubos == 0 || Tiene("cinta");
+        llevabaAlgo = tutorial == 2 ? gel > 0 : tutorial == 4 && cubos > 0;
+        if (listo_ && Event.current.type == EventType.Repaint)
+        {
+            tutorial++;
+            llevabaAlgo = false;
+            if (!prueba) { PlayerPrefs.SetInt("tutorial", tutorial); PlayerPrefs.Save(); }
+            if (tutorial >= PasoTutorial.Length) return;
+        }
+        var r = tactil ? new Rect(W - 500, 84, 280, 92) : new Rect(W - 296, 320, 280, 92);
+        Carta(r, Noche, 18);
+        Texto(new Rect(r.x + 14, r.y + 8, r.width - 28, 20), "PASO " + (tutorial + 1) + " DE " + PasoTutorial.Length, 14, Dorado, TextAnchor.MiddleLeft, true);
+        Texto(new Rect(r.x + 14, r.y + 32, r.width - 28, 52), PasoTutorial[tutorial], 17, Crema, TextAnchor.UpperLeft, false, 0, true);
     }
 
     // ---------- Tienda ----------

@@ -93,6 +93,7 @@ public partial class Juego
         for (int i = pagos.Count - 1; i >= 0; i--)
             if (Time.time >= pagos[i].cuando) { pagos[i].j.dinero += pagos[i].premio; pagos.RemoveAt(i); Guardar(); }
         if (!enCasino) return;
+        AnimarMesa();
         int n = Mathf.Clamp(Jugadores, 1, 4);
         while (tragamonedas.Count < n) tragamonedas.Add(ModeloTragamonedas(tragamonedas.Count));
         for (int i = 0; i < tragamonedas.Count; i++)
@@ -106,7 +107,7 @@ public partial class Juego
     {
         var d = p - CasinoCentro;
         if (Mathf.Abs(d.x) > 7.4f || d.z < 0.6f || d.z > 9.4f) return false;
-        if (Plano(p, PosMesaCartas) < 1.35f || Plano(p, PosMesaVasos) < 1.35f) return false;
+        if (d.x < -4.3f && Mathf.Abs(d.z - 4.5f) < 2.5f || Plano(p, PosMesaVasos) < 1.35f) return false;
         foreach (var m in tragamonedas) if (m.gameObject.activeSelf && Mathf.Abs(p.x - m.position.x) < 1.05f && Mathf.Abs(p.z - m.position.z) < 0.9f) return false;
         return true;
     }

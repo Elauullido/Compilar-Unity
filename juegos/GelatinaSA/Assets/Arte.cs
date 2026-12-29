@@ -364,9 +364,9 @@ public partial class Juego
         var b = maquina.bandejaT = Grupo("Bandeja", maquina.salida);
         // La boca mira hacia la bandeja
         if (maquina.salida.x < maquina.pos.x) t.localRotation = Rot(0, 180, 0);
-        Caja(Acero, new Vector3(0, 0.08f, 0), new Vector3(1.7f, 0.1f, 1.7f), b);
-        foreach (float x in new[] { -0.85f, 0.85f }) Caja(Amarillo, new Vector3(x, 0.18f, 0), new Vector3(0.1f, 0.14f, 1.8f), b, 0.03f, 1);
-        foreach (float z in new[] { -0.85f, 0.85f }) Caja(Amarillo, new Vector3(0, 0.18f, z), new Vector3(1.8f, 0.14f, 0.1f), b, 0.03f, 1);
+        Caja(Acero, new Vector3(0, 0.08f, 0), new Vector3(1.75f, 0.1f, 2.55f), b);
+        foreach (float x in new[] { -0.9f, 0.9f }) Caja(Amarillo, new Vector3(x, 0.18f, 0), new Vector3(0.1f, 0.14f, 2.65f), b, 0.03f, 1);
+        foreach (float z in new[] { -1.3f, 1.3f }) Caja(Amarillo, new Vector3(0, 0.18f, z), new Vector3(1.9f, 0.14f, 0.1f), b, 0.03f, 1);
     }
 
     Transform Rodillo(Transform padre, float z)

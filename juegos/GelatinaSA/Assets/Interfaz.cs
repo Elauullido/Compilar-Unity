@@ -158,7 +158,7 @@ public partial class Juego
     }
 
     // Con la cuota lista se puede cerrar el dia antes (lo decide el anfitrion)
-    bool PuedeTerminar => !esInvitado && fase == Jugando_ && vendido >= Cuota && resta > 1 && !EnHorda;
+    bool PuedeTerminar => !esInvitado && fase == Jugando_ && vendido >= Cuota && resta > 1 && !DiaDeHorda;
     void TerminarDia() { if (PuedeTerminar) TerminarRonda(); }
 
     string aviso = "";
@@ -175,6 +175,8 @@ public partial class Juego
     float toqueCuando;
     int dedo = -1, dedoMirar = -1, dedoGolpe = -1, dedoE = -1;
     string codigo = "";
+    bool verCodigo;
+    string CodigoVisible => verCodigo ? red.Codigo : new string('*', red.Codigo.Length);
 
     static readonly Vector2 BotonGolpe = new Vector2(-135, 570), BotonE = new Vector2(-300, 618), BotonIman = new Vector2(-135, 420), BotonVenda = new Vector2(-135, 300), BotonTerminar = new Vector2(-135, 190);
 
@@ -236,6 +238,7 @@ public partial class Juego
         direccion = new Vector2(x, y);
         if (Input.GetKeyDown(KeyCode.Q)) UsarIman();
         if (Input.GetKeyDown(KeyCode.V)) UsarVendas();
+        if (Input.GetKeyDown(KeyCode.C)) verCodigo = !verCodigo;
         if (Input.GetKeyDown(KeyCode.T)) TerminarDia();
         if (tactil) Tocar();
         if (golpePendiente > 0) { golpePendiente -= dt; Atacar(); }
@@ -244,7 +247,8 @@ public partial class Juego
     void Escape()
     {
         if (enCiudad) { if (panel == Panel.Construir) panel = Panel.Ninguno; else Transicion("De vuelta a la fábrica", SalirCiudad); }
-        else if (panel == Panel.Apuesta || panel == Panel.Vestuario || panel == Panel.Cartas || panel == Panel.Vasos || panel == Panel.Robots) panel = Panel.Ninguno;
+        else if (panel == Panel.Cartas) Pararse();
+        else if (panel == Panel.Apuesta || panel == Panel.Vestuario || panel == Panel.Vasos || panel == Panel.Robots) panel = Panel.Ninguno;
         else if (panel == Panel.Mercader) panel = Panel.Descanso;
         else if (panel == Panel.Tienda) panel = fase == Victoria_ ? Panel.Victoria : Panel.Descanso;
         else if (panel == Panel.Ajustes) panel = volverAjustes;
@@ -337,7 +341,8 @@ public partial class Juego
         if (enPatio) { ObjetivoPatio(); return; }
         if (enCasino)
         {
-            if (Plano(PosMesaCartas, yo.pos) < 2.4f && Angulo(yo, PosMesaCartas) < 50) { objTipo = 7; objBoton = "JUGAR"; objTexto = "Jugar blackjack"; return; }
+            int asiento = AsientoLibre();
+            if (asiento >= 0 && Angulo(yo, PosMesaCartas) < 70) { objTipo = 7; objId = asiento; objBoton = "SENTARSE"; objTexto = "Sentarse a jugar blackjack"; return; }
             if (Plano(PosMesaVasos, yo.pos) < 2.4f && Angulo(yo, PosMesaVasos) < 50) { objTipo = 8; objBoton = "JUGAR"; objTexto = "Jugar a los 3 vasos"; return; }
             foreach (var m in tragamonedas)
                 if (m.gameObject.activeSelf && Plano(m.position, yo.pos) < 2.3f && Angulo(yo, m.position) < 45) { objTipo = 5; objBoton = "APOSTAR"; objTexto = "Jugar en la tragamonedas"; return; }
@@ -356,6 +361,18 @@ public partial class Juego
             if (Plano(c.t.position, yo.pos) > Brazos) continue;
             float a = Vector3.Angle(cam.transform.forward, c.t.position + Vector3.up * 0.2f - cam.transform.position);
             if (a < mejorCosa) { mejorCosa = a; cosa = c; }
+        }
+        if (cosa != null)
+        {
+            // De una pila siempre sale el de mas arriba
+            var base_ = cosa.t.position;
+            foreach (var c in Recogibles()) if (Plano(c.t.position, base_) < 0.25f && c.t.position.y > cosa.t.position.y + 0.05f) cosa = c;
+        }
+        else
+        {
+            // Sin apuntar a ninguna: la mas alta que tengas delante
+            foreach (var c in Recogibles())
+                if (Plano(c.t.position, yo.pos) < Brazos && Angulo(yo, c.t.position) < 70 && (cosa == null || c.t.position.y > cosa.t.position.y + 0.05f)) cosa = c;
         }
         int destino = -1;
         float mejor = 45;
@@ -387,7 +404,7 @@ public partial class Juego
         else if (objTipo == 4) { if (nueva) Transicion(enCasino ? "De vuelta a la fábrica" : "Casino", () => { if (enCasino) SalirCasino(); else if (fase == Jugando_) EntrarCasino(); }); }
         else if (objTipo == 6) { if (nueva) panel = Panel.Vestuario; }
         else if (objTipo == 5) { if (nueva) { panel = Panel.Apuesta; girando = -10; } }
-        else if (objTipo == 7) { if (nueva) panel = Panel.Cartas; }
+        else if (objTipo == 7) { if (nueva) Sentarse(objId); }
         else if (objTipo == 8) { if (nueva) { panel = Panel.Vasos; vasosDesde = -1000; } }
         else if (objTipo == 9) { if (nueva) panel = Panel.Robots; }
         else if (objTipo == 10) { if (nueva) Transicion(NombrePatio[PuertaActiva], () => { if (fase == Jugando_) EntrarPatio(); }); }

@@ -5,16 +5,55 @@ using UnityEngine;
 // Las otras dos mesas del casino: blackjack (izquierda) y los tres vasos (derecha)
 public partial class Juego
 {
-    static readonly Vector3 PosMesaCartas = CasinoCentro + new Vector3(-5.9f, 0, 4.4f);
+    static readonly Vector3 PosMesaCartas = CasinoCentro + new Vector3(-5.2f, 0, 4.5f);
     static readonly Vector3 PosMesaVasos = CasinoCentro + new Vector3(5.9f, 0, 4.4f);
 
     class Mano21 { public double apuesta; public readonly List<int> yo = new List<int>(), casa = new List<int>(); }
     readonly Dictionary<int, Mano21> manos = new Dictionary<int, Mano21>();
 
-    // Lo que ve este jugador. 0 sin partida, 1 jugando, 2 ganaste, 3 perdiste, 4 empate
-    int estado21;
-    string misCartas = "", cartasCasa = "";
-    double apuesta21;
+    // Las cartas sobre la mesa de cada jugador. res: 1 jugando, 2 gano, 3 perdio, 4 empate
+    class Vista21 { public int res; public int[] yo, casa; public double apuesta; public float desde; }
+    readonly Dictionary<int, Vista21> vistas21 = new Dictionary<int, Vista21>();
+    int miAsiento;
+    static Vector3 PosAsiento(int i) => CasinoCentro + new Vector3(-4.05f, 0, 4.5f + (i - 1.5f) * 1.05f);
+
+    // El asiento en que esta alguien, o -1
+    static int AsientoDe(Vector3 p)
+    {
+        for (int i = 0; i < 4; i++) if (Plano(p, PosAsiento(i)) < 0.45f) return i;
+        return -1;
+    }
+
+    int AsientoLibre()
+    {
+        int mejor = -1;
+        float cerca = 1.7f;
+        for (int i = 0; i < 4; i++)
+        {
+            bool ocupado = false;
+            foreach (var j in otros.Values) if (AsientoDe(j.pos) == i) ocupado = true;
+            float d = Plano(PosAsiento(i), yo.pos);
+            if (!ocupado && d < cerca) { cerca = d; mejor = i; }
+        }
+        return mejor;
+    }
+
+    void Sentarse(int i)
+    {
+        miAsiento = i;
+        yo.pos = PosAsiento(i);
+        yo.giro = 270;
+        panel = Panel.Cartas;
+    }
+
+    void Pararse()
+    {
+        panel = Panel.Ninguno;
+        yo.pos = PosAsiento(miAsiento) + new Vector3(0.6f, 0, 0);
+        giroX = 12;
+        Vista21 v;
+        if (vistas21.TryGetValue(yo.id, out v) && v.res != 1) vistas21.Remove(yo.id);
+    }
 
     int vasoElegido, vasoBueno;
     double apuestaVasos, premioVasos;
@@ -34,12 +73,7 @@ public partial class Juego
     {
         var c = casinoRaiz;
         var pano = Mat(Hex(0x1f7a46), Tex.Tela, 0.05f);
-        var t = Grupo("MesaCartas", PosMesaCartas - CasinoCentro, c);
-        Cilindro(Madera, new Vector3(0, 0.45f, 0), 0.2f, 0.9f, t);
-        Cilindro(Madera, new Vector3(0, 0.92f, 0), 1.05f, 0.1f, t);
-        Cilindro(pano, new Vector3(0, 0.98f, 0), 0.92f, 0.04f, t);
-        for (int i = 0; i < 4; i++) Caja(Blanco, new Vector3(-0.35f + i * 0.22f, 1.012f, -0.2f + (i % 2) * 0.05f), new Vector3(0.18f, 0.01f, 0.27f), t, 0).localRotation = Rot(0, i * 9 - 12, 0);
-        for (int i = 0; i < 5; i++) Cilindro(Mat(Hex(i % 2 == 0 ? 0xe53935 : 0x1e88e5), Tex.Liso, 0.6f), new Vector3(0.45f, 1.02f + i * 0.035f, 0.3f), 0.1f, 0.03f, t);
+        CrearMesaCartas(c, pano);
         var v = Grupo("MesaVasos", PosMesaVasos - CasinoCentro, c);
         Cilindro(Madera, new Vector3(0, 0.45f, 0), 0.2f, 0.9f, v);
         Cilindro(Madera, new Vector3(0, 0.92f, 0), 1.05f, 0.1f, v);
@@ -94,13 +128,19 @@ public partial class Juego
     void Informar21(Jugador j, Mano21 m, int res, double premio)
     {
         Evento("j " + j.id + " " + res + " " + Cartas(m.yo) + " " + Cartas(m.casa) + " " + m.apuesta.ToString("R"));
-        if (j == yo) Ver21(res, Cartas(m.yo), Cartas(m.casa), m.apuesta);
+        Ver21(j.id, res, Cartas(m.yo), Cartas(m.casa), m.apuesta);
     }
 
-    void Ver21(int res, string mias, string casa, double bet)
+    static int[] Leer21(string s) => Array.ConvertAll(s.Split('.'), int.Parse);
+
+    void Ver21(int id, int res, string mias, string casa, double bet)
     {
-        estado21 = res; misCartas = mias; cartasCasa = casa; apuesta21 = bet;
-        Sonar(res == 2 ? sExito : sPop, 0.6f, res == 3 ? 0.6f : 1.1f);
+        Vista21 antes;
+        vistas21.TryGetValue(id, out antes);
+        // En una mano nueva se reparte todo otra vez; si sigue, solo llegan las cartas nuevas
+        bool sigue = antes != null && antes.res == 1;
+        vistas21[id] = new Vista21 { res = res, yo = Leer21(mias), casa = Leer21(casa), apuesta = bet, desde = sigue ? antes.desde : Time.time };
+        if (id == yo.id) Sonar(res == 2 ? sExito : sPop, 0.6f, res == 3 ? 0.6f : 1.1f);
     }
 
     void JugarVasos(Jugador j, int cuanto, int vaso)
@@ -132,50 +172,6 @@ public partial class Juego
     {
         for (int i = 0; i < 3; i++)
             if (Boton(new Rect(W / 2 - 300 + i * 205, y, 190, 56), (apuestaSel == i ? "► " : "") + "$" + Num(Apuesta(yo, i)), apuestaSel == i ? Naranja : Uva)) apuestaSel = i;
-    }
-
-    static readonly string[] NombreCarta = { "", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K" };
-
-    void Fila21(string texto, float y)
-    {
-        if (texto == "") return;
-        var partes = texto.Split('.');
-        float x = W / 2 - partes.Length * 39;
-        var lista = new List<int>();
-        for (int i = 0; i < partes.Length; i++)
-        {
-            int c = int.Parse(partes[i]);
-            lista.Add(c);
-            var f = new Rect(x + i * 78, y, 70, 96);
-            Carta(f, Crema, 10);
-            Texto(f, NombreCarta[c], 34, c % 2 == 0 ? Rojo : Tinta, TextAnchor.MiddleCenter, true);
-        }
-        Titular(new Rect(x + partes.Length * 78 + 6, y + 30, 60, 36), Puntos(lista).ToString(), 28, Dorado);
-    }
-
-    void PantallaCartas()
-    {
-        Velo(0.65f);
-        var r = new Rect(W / 2 - 340, 90, 680, 600);
-        Carta(r, Noche, 28);
-        Cintillo(W / 2, 46, 420, "BLACKJACK", Lima, 40);
-        Texto(new Rect(r.x, r.y + 56, r.width, 22), "La casa", 16, Apagado);
-        Fila21(estado21 == 0 ? "" : cartasCasa, r.y + 82);
-        Texto(new Rect(r.x, r.y + 190, r.width, 22), "Tú", 16, Apagado);
-        Fila21(estado21 == 0 ? "" : misCartas, r.y + 216);
-        string t = estado21 == 0 ? "Llega a 21 sin pasarte" : estado21 == 1 ? "¿Pides otra o te plantas?" : estado21 == 2 ? "¡GANASTE!" : estado21 == 3 ? "Perdiste $" + Num(apuesta21) : "Empate: recuperas tu apuesta";
-        Titular(new Rect(r.x, r.y + 326, r.width, 40), t, 28, estado21 == 2 ? Lima : Dorado);
-        if (estado21 == 1)
-        {
-            if (Boton(new Rect(W / 2 - 230, r.y + 390, 220, 64), "Pedir carta", Cielo)) Pedir21(3);
-            if (Boton(new Rect(W / 2 + 10, r.y + 390, 220, 64), "Plantarse", Naranja)) Pedir21(4);
-        }
-        else
-        {
-            ElegirApuesta(r.y + 380);
-            if (Boton(new Rect(W / 2 - 130, r.y + 448, 260, 54), "Repartir", Lima, -1, dinero >= Apuesta(yo, apuestaSel))) Pedir21(apuestaSel);
-        }
-        if (Boton(new Rect(W / 2 - 110, r.yMax - 70, 220, 52), "Levantarse", Gris, (int)Ico.Atras)) panel = Panel.Ninguno;
     }
 
     void PantallaVasos()

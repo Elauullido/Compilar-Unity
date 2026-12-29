@@ -297,6 +297,7 @@ public partial class Juego
             s.Append(cazadores.Contains(r) ? 1 : 0).Append(',').Append(F(r.t.position.x)).Append(',').Append(F(r.t.position.z)).Append(',').Append(F(r.t.eulerAngles.y)).Append(';');
         s.Append('~').Append(ronda).Append('~').Append(ciudad).Append('~').Append(F(tiempoJugado)).Append('~').Append(deuda.ToString("R")).Append('~').Append(prestado ? 1 : 0).Append('~').Append(quiebra ? 1 : 0).Append('~').Append(final_).Append('~').Append(patiosHechos + patiosFallados * 16).Append('~')
          .Append(string.Join("", modosRobot.Select(x => x.ToString()).ToArray())).Append(string.Join("", modosCaz.Select(x => x.ToString()).ToArray()));
+        s.Append('~').Append(F(hordaDesde));
         red.Todos(Apretar(s.ToString()));
     }
 
@@ -321,6 +322,7 @@ public partial class Juego
         int finalNuevo = int.Parse(p[16]);
         if (finalNuevo >= 0 && finalNuevo != final_) Conseguir(finalNuevo);
         final_ = finalNuevo;
+        hordaDesde = Lf(p[19]);
         int patios = int.Parse(p[17]);
         patiosHechos = patios % 16;
         patiosFallados = patios / 16;
@@ -444,7 +446,7 @@ public partial class Juego
             Jugador j = null;
             if (a[0] == "q") { CrearIman(new Vector3(Lf(a[1]), 0, Lf(a[2])), Lf(a[3])); continue; }
             if (a[0] == "k") { if (int.Parse(a[1]) == yo.id) { if (enCasino) SalirCasino(); if (enPatio) SalirPatio(); Desmayo(); } continue; }
-            if (a[0] == "j") { if (int.Parse(a[1]) == yo.id) Ver21(int.Parse(a[2]), a[3], a[4], Ld(a[5])); continue; }
+            if (a[0] == "j") { Ver21(int.Parse(a[1]), int.Parse(a[2]), a[3], a[4], Ld(a[5])); continue; }
             if (a[0] == "h") { if (int.Parse(a[1]) == yo.id) VerVasos(int.Parse(a[2]), int.Parse(a[3]), Ld(a[4]), Ld(a[5])); continue; }
             if (a[0] != "v")
             {

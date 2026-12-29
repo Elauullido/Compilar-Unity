@@ -8,7 +8,7 @@ using UnityEngine;
 public partial class Juego : MonoBehaviour
 {
     class Bicho { public bool gigante; public int id, tipo; public Transform t, cuerpo; public bool oro, fusion, busca; public Bicho pareja; public int animo; public float yaw, tMuerde; public double hp, max; public Vector3 meta, desde; public float salto, dolor, tMeta; }
-    class Cosa { public int id, tipo; public Transform t; public bool cubo, oro, reservada, volando; public double valor; public Vector3 destino; public int dueno = -1; }
+    class Cosa { public int puesto; public int id, tipo; public Transform t; public bool cubo, oro, reservada, volando; public double valor; public Vector3 destino; public int dueno = -1; }
     class Jugador
     {
         public int id, herramienta; public string nombre = ""; public Vector3 pos = new Vector3(0, 0, 1.8f), meta; public float giro;
@@ -235,6 +235,7 @@ public partial class Juego : MonoBehaviour
                 UsarHerramientas(dt);
                 Fabrica(dt);
                 Robots(dt);
+                VigilarHorda();
                 Salud(dt);
                 Guantes(dt);
                 if (resta <= 0) TerminarRonda();
@@ -307,6 +308,12 @@ public partial class Juego : MonoBehaviour
         temblor = Mathf.Max(0, temblor - dt * 0.8f);
         cam.transform.position = yo.pos + new Vector3(0, 1.7f + Mathf.Sin(paso) * 0.035f, 0);
         cam.transform.rotation = Quaternion.Euler(giroX + UnityEngine.Random.Range(-temblor, temblor) * 3, yo.giro + UnityEngine.Random.Range(-temblor, temblor) * 3, 0);
+        if (panel == Panel.Cartas && enCasino)
+        {
+            cam.transform.position = PosAsiento(miAsiento) + new Vector3(0.35f, 2.3f, 0);
+            float z = Mathf.Lerp(PosAsiento(miAsiento).z, PosMesaCartas.z, 0.25f);
+            cam.transform.LookAt(new Vector3(PosMesaCartas.x + 0.05f, 1f, z));
+        }
         if (panel == Panel.Vestuario)
         {
             mano.gameObject.SetActive(false);
@@ -402,9 +409,10 @@ public partial class Juego : MonoBehaviour
 
     Cosa Delante(Jugador j, List<Cosa> lista, float alcance)
     {
-        for (int i = lista.Count - 1; i >= 0; i--)
-            if (Plano(lista[i].t.position, j.pos) < alcance && Angulo(j, lista[i].t.position) < AspAngulo) return lista[i];
-        return null;
+        Cosa mejor = null;
+        foreach (var c in lista)
+            if ((mejor == null || c.t.position.y > mejor.t.position.y) && Plano(c.t.position, j.pos) < alcance && Angulo(j, c.t.position) < AspAngulo) mejor = c;
+        return mejor;
     }
 
     List<Bicho> Cadena(Jugador j)
@@ -466,8 +474,9 @@ public partial class Juego : MonoBehaviour
             var c = n == 0 ? primero : null;
             if (c == null)
             {
-                foreach (var o in suelo) if (Clase(o) == clase && Plano(o.t.position, centro) < 2) { c = o; break; }
-                foreach (var t in trits) if (c == null) foreach (var o in t.bandeja) if (Clase(o) == clase && Plano(o.t.position, centro) < 2) { c = o; break; }
+                // Las demas salen de arriba hacia abajo
+                foreach (var o in suelo) if (Clase(o) == clase && Plano(o.t.position, centro) < 2 && (c == null || o.t.position.y > c.t.position.y)) c = o;
+                foreach (var t in trits) foreach (var o in t.bandeja) if (Clase(o) == clase && Plano(o.t.position, centro) < 2 && (c == null || o.t.position.y > c.t.position.y)) c = o;
             }
             if (c == null) break;
             AMochila(j, c);
@@ -579,8 +588,11 @@ public partial class Juego : MonoBehaviour
             if (t.tCinta >= 0.6f * Mathf.Pow(0.75f, N("cintavel")) && t.bandeja.Count > 0)
             {
                 t.tCinta = 0;
-                var c = t.bandeja[0];
-                t.bandeja.RemoveAt(0);
+                // La cinta se lleva primero los de arriba
+                int arriba = 0;
+                for (int i = 1; i < t.bandeja.Count; i++) if (t.bandeja[i].puesto > t.bandeja[arriba].puesto) arriba = i;
+                var c = t.bandeja[arriba];
+                t.bandeja.RemoveAt(arriba);
                 CancelarVuelo(c.t);
                 c.t.position = t.salida + (t.finCinta - t.salida).normalized * 1.1f + Vector3.up * 0.44f;
                 c.t.rotation = Quaternion.identity;
@@ -604,17 +616,21 @@ public partial class Juego : MonoBehaviour
     void SacarCubo(Trit t, Cosa origen)
     {
         double valor = origen.valor * (1 + 0.25 * N("pulidora") + (Tiene("pulidora") ? 0.25 : 0));
+        // Cada cubo ocupa su propio puesto libre
+        int puesto = 0;
+        while (t.bandeja.Exists(o => o.puesto == puesto)) puesto++;
         // Con la bandeja llena, el valor se acumula en el ultimo cubo
-        if (t.bandeja.Count >= 32) { t.bandeja[t.bandeja.Count - 1].valor += valor; return; }
+        if (puesto >= 48) { t.bandeja[t.bandeja.Count - 1].valor += valor; return; }
         var c = new Cosa { id = siguienteId++, cubo = true, tipo = origen.tipo, oro = origen.oro, valor = valor, dueno = origen.dueno };
         float lado = t.salida.x > t.pos.x ? 1 : -1;
         c.t = ModeloCubo(ColorDe(c.tipo, c.oro), t.pos + new Vector3(1.2f * lado, 0.7f, 0));
-        var destino = t.salida + HuecoBandeja(t.bandeja.Count);
+        c.puesto = puesto;
+        var destino = t.salida + HuecoBandeja(puesto);
         t.bandeja.Add(c);
         Lanzar(c.t, destino, () => c.t.rotation = Quaternion.identity);
     }
 
-    static Vector3 HuecoBandeja(int i) => new Vector3((i % 4 - 1.5f) * 0.37f, 0.13f + (i / 16) * 0.35f, ((i / 4) % 4 - 1.5f) * 0.37f);
+    static Vector3 HuecoBandeja(int i) => new Vector3((i % 4 - 1.5f) * 0.4f, 0.13f + (i / 24) * 0.36f, ((i / 4) % 6 - 2.5f) * 0.4f);
 
     void AnimarFabrica(float dt)
     {

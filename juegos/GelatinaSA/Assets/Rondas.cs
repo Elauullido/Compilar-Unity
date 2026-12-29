@@ -34,6 +34,8 @@ public partial class Juego
         resta = DuracionRonda;
         vendido = 0;
         CurarATodos();
+        PrepararHorda();
+        vistas21.Clear();
         manos.Clear();
         estado21 = 0;
         EntrarFase(Jugando_);

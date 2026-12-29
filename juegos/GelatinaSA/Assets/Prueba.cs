@@ -151,8 +151,8 @@ public partial class Juego
             {
                 if (!enCasino) { EntrarCasino(); despuesCasino = cuadro + 10; }
                 else if (cuadro > despuesCasino && Una("11-casino", true)) despues = () => { panel = Panel.Apuesta; double antes = dinero; dinero += 1000; Apostar(yo, 0); despuesCasino = cuadro + 50; };
-                else if (cuadro > despuesCasino && panel == Panel.Apuesta && Una("11b-tragamonedas", true)) despues = () => { panel = Panel.Cartas; dinero += 1000; Jugar21(yo, 0); despuesCasino = cuadro + 20; };
-                else if (cuadro > despuesCasino && panel == Panel.Cartas && Una("11c-blackjack", true)) despues = () => { Jugar21(yo, 4); panel = Panel.Vasos; yo.tApuesta = 0; dinero += 1000; JugarVasos(yo, 0, 1); despuesCasino = cuadro + 50; };
+                else if (cuadro > despuesCasino && panel == Panel.Apuesta && Una("11b-tragamonedas", true)) despues = () => { Sentarse(1); dinero += 1000; Jugar21(yo, 0); despuesCasino = cuadro + 50; };
+                else if (cuadro > despuesCasino && panel == Panel.Cartas && Una("11c-blackjack", true)) despues = () => { Jugar21(yo, 4); Pararse(); panel = Panel.Vasos; yo.tApuesta = 0; dinero += 1000; JugarVasos(yo, 0, 1); despuesCasino = cuadro + 50; };
                 else if (cuadro > despuesCasino && panel == Panel.Vasos && Una("11d-vasos", true)) despues = SalirCasino;
                 return;
             }

@@ -99,7 +99,7 @@ public partial class Juego
         if (panel == Panel.Derrota) Derrota();
         if (panel == Panel.Victoria) Victoria();
         if (panel == Panel.Vestuario) PantallaVestuario();
-        if (panel == Panel.Cartas) { Marcador(); PantallaCartas(); }
+        if (panel == Panel.Cartas && enCasino) InterfazMesa();
         if (panel == Panel.Vasos) { Marcador(); PantallaVasos(); }
         if (panel == Panel.Robots) { Marcador(); PantallaRobots(); }
         if (panel == Panel.Mercader) PantallaMercader();
@@ -235,14 +235,15 @@ public partial class Juego
         Carta(r, Noche, 28);
         Cintillo(W / 2, 40, 340, "TU SALA", Cielo, 36);
         Texto(new Rect(r.x, r.y + 56, r.width, 26), "Pasa este código a tus amigos", 18, Apagado);
-        string cod = red != null ? red.Codigo : "------";
+        string cod = red != null ? CodigoVisible : "------";
         for (int i = 0; i < cod.Length; i++)
         {
             var f = new Rect(W / 2 - cod.Length * 36 + i * 72, r.y + 90, 64, 78);
             Carta(f, Uva, 14);
             Titular(f, cod[i].ToString(), 46, Dorado);
         }
-        if (red != null && Boton(new Rect(W / 2 - 120, r.y + 184, 240, 50), "Copiar código", Cielo)) GUIUtility.systemCopyBuffer = red.Codigo;
+        if (red != null && Boton(new Rect(W / 2 - 250, r.y + 184, 240, 50), verCodigo ? "Ocultar código" : "Mostrar código", Morado)) verCodigo = !verCodigo;
+        if (red != null && Boton(new Rect(W / 2 + 10, r.y + 184, 240, 50), "Copiar código", Cielo)) GUIUtility.systemCopyBuffer = red.Codigo;
         var jugadores = new List<string> { yo.nombre + " (tú)" };
         foreach (var j in otros.Values) jugadores.Add(j.nombre);
         for (int i = 0; i < 4; i++)
@@ -360,7 +361,7 @@ public partial class Juego
         var r = new Rect(W / 2 - 250, 150, 500, 440);
         Carta(r, Noche, 28);
         Cintillo(W / 2, 110, 320, "PAUSA", Lima);
-        Texto(new Rect(r.x, r.y + 58, r.width, 30), red != null ? "Sala " + red.Codigo + " · la ronda no se detiene" : "Ronda " + ronda, 19, Apagado);
+        Texto(new Rect(r.x, r.y + 58, r.width, 30), red != null ? "Sala " + CodigoVisible + " · la ronda no se detiene" : "Ronda " + ronda, 19, Apagado);
         if (Boton(new Rect(r.x + 60, r.y + 108, 380, 72), "Seguir jugando", Lima, (int)Ico.Jugar)) panel = Panel.Ninguno;
         if (Boton(new Rect(r.x + 60, r.y + 196, 380, 68), "Ajustes", Morado, (int)Ico.Engranaje)) { volverAjustes = Panel.Menu; panel = Panel.Ajustes; }
         if (Boton(new Rect(r.x + 60, r.y + 280, 380, 68), "Menú principal", Rojo, (int)Ico.Puerta)) Transicion("Menú principal", () => Salir(""));
