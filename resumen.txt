@@ -1,0 +1,90 @@
+PRUEBA fin ronda=1 fase=2 vendido=320 cuota=100 vendidoExacto=320 tipos=1 dinero=220 patios=0/0 sala=0 suelo=0 mochila=0+1 pos=(0.12, 0.00, 9.01) min=1 fuerza=0
+PRUEBA fin ronda=2 fase=2 vendido=470 cuota=180 vendidoExacto=470 tipos=1 dinero=305 patios=0/0 sala=0 suelo=0 mochila=12+0 pos=(2.35, 0.00, 16.22) min=3 fuerza=2
+PRUEBA fin ronda=3 fase=2 vendido=534 cuota=260 vendidoExacto=534 tipos=2 dinero=279 patios=0/0 sala=1 suelo=0 mochila=0+1 pos=(1.73, 0.00, 8.96) min=5 fuerza=2
+PRUEBA fin ronda=4 fase=2 vendido=692 cuota=350 vendidoExacto=692 tipos=2 dinero=405 patios=0/0 sala=1 suelo=0 mochila=1+0 pos=(-4.69, 0.00, 14.73) min=6 fuerza=4
+PRUEBA horda vida=34
+PRUEBA fin ronda=5 fase=2 vendido=588 cuota=420 vendidoExacto=588 tipos=2 dinero=369 patios=0/0 sala=1 suelo=0 mochila=15+0 pos=(2.83, 0.00, 9.26) min=8 fuerza=5
+PRUEBA fin ronda=6 fase=2 vendido=734 cuota=500 vendidoExacto=734 tipos=2 dinero=260 patios=0/0 sala=1 suelo=0 mochila=0+1 pos=(1.42, 0.00, 8.92) min=10 fuerza=5
+PRUEBA fin ronda=7 fase=2 vendido=778 cuota=600 vendidoExacto=778 tipos=2 dinero=261 patios=0/0 sala=1 suelo=1 mochila=0+0 pos=(-1.04, 0.00, 8.60) min=12 fuerza=5
+PRUEBA fin ronda=8 fase=2 vendido=769 cuota=700 vendidoExacto=769 tipos=2 dinero=151 patios=0/0 sala=1 suelo=0 mochila=0+0 pos=(0.47, 0.00, 8.80) min=14 fuerza=6
+PRUEBA fin ronda=9 fase=2 vendido=1061 cuota=850 vendidoExacto=1061 tipos=2 dinero=242 patios=0/0 sala=1 suelo=0 mochila=8+0 pos=(5.48, 0.00, 17.94) min=16 fuerza=6
+PRUEBA fin ronda=10 fase=2 vendido=910 cuota=1000 vendidoExacto=910 tipos=2 dinero=2848 patios=0/0 sala=1 suelo=6 mochila=0+0 pos=(1.15, 0.00, 7.78) min=18 fuerza=6
+PRUEBA fin ronda=11 fase=2 vendido=1337 cuota=1150 vendidoExacto=1337 tipos=3 dinero=204 patios=0/0 sala=2 suelo=0 mochila=0+0 pos=(1.34, 0.00, 8.91) min=19 fuerza=7
+PRUEBA fin ronda=12 fase=2 vendido=1201 cuota=1300 vendidoExacto=1201 tipos=3 dinero=1985 patios=1/0 sala=2 suelo=0 mochila=0+0 pos=(-3.12, 0.00, 8.78) min=21 fuerza=7
+PRUEBA fin ronda=13 fase=2 vendido=1782 cuota=1450 vendidoExacto=1782 tipos=3 dinero=420 patios=1/0 sala=2 suelo=0 mochila=27+0 pos=(-0.05, 0.00, 16.88) min=23 fuerza=8
+PRUEBA fin ronda=14 fase=2 vendido=2404 cuota=1600 vendidoExacto=2404 tipos=3 dinero=1019 patios=1/0 sala=2 suelo=0 mochila=0+1 pos=(1.62, 0.00, 8.95) min=26 fuerza=8
+PRUEBA fin ronda=15 fase=2 vendido=2188 cuota=1800 vendidoExacto=2188 tipos=3 dinero=1351 patios=1/0 sala=2 suelo=6 mochila=0+0 pos=(-0.96, 0.00, 8.55) min=28 fuerza=8
+PRUEBA fin ronda=16 fase=2 vendido=1082 cuota=1600 vendidoExacto=1082 tipos=3 dinero=1206 patios=1/0 sala=2 suelo=0 mochila=26+0 pos=(5.61, 0.00, 20.24) min=30 fuerza=9
+PRUEBA fin ronda=17 fase=2 vendido=164 cuota=1800 vendidoExacto=164 tipos=3 dinero=470 patios=1/0 sala=2 suelo=0 mochila=0+0 pos=(1.51, 0.00, 8.93) min=32 fuerza=9
+PRUEBA fin ronda=18 fase=2 vendido=8654 cuota=2100 vendidoExacto=8654 tipos=3 dinero=6704 patios=1/0 sala=2 suelo=0 mochila=0+1 pos=(2.74, 0.00, 9.10) min=34 fuerza=9
+PRUEBA fin ronda=19 fase=2 vendido=2565 cuota=2400 vendidoExacto=2565 tipos=4 dinero=410 patios=1/0 sala=3 suelo=0 mochila=17+0 pos=(-4.61, 0.00, 10.09) min=36 fuerza=9
+PRUEBA fin ronda=20 fase=2 vendido=3071 cuota=2800 vendidoExacto=3071 tipos=4 dinero=2809 patios=3/0 sala=3 suelo=6 mochila=0+1 pos=(-0.51, 0.00, 8.67) min=39 fuerza=9
+PRUEBA fin ronda=21 fase=2 vendido=3451 cuota=3300 vendidoExacto=3451 tipos=4 dinero=371 patios=3/0 sala=3 suelo=1 mochila=0+0 pos=(-1.58, 0.00, 8.53) min=41 fuerza=10
+PRUEBA fin ronda=22 fase=2 vendido=3100 cuota=3800 vendidoExacto=3100 tipos=4 dinero=3471 patios=3/0 sala=3 suelo=3 mochila=0+0 pos=(-0.52, 0.00, 8.67) min=43 fuerza=10
+PRUEBA fin ronda=23 fase=2 vendido=3967 cuota=4400 vendidoExacto=3967 tipos=4 dinero=4392 patios=3/0 sala=3 suelo=5 mochila=0+0 pos=(2.05, 0.00, 9.00) min=46 fuerza=10
+PRUEBA fin ronda=24 fase=2 vendido=4894 cuota=5100 vendidoExacto=4894 tipos=4 dinero=5472 patios=3/0 sala=3 suelo=5 mochila=0+0 pos=(-0.61, 0.00, 8.66) min=48 fuerza=11
+PRUEBA fin ronda=25 fase=2 vendido=18709 cuota=6000 vendidoExacto=18709 tipos=4 dinero=15.7K patios=3/0 sala=3 suelo=0 mochila=2+0 pos=(-5.64, 0.00, 11.88) min=50 fuerza=11
+PRUEBA fin ronda=26 fase=2 vendido=13578 cuota=6900 vendidoExacto=13578 tipos=5 dinero=6701 patios=3/0 sala=4 suelo=3 mochila=21+1 pos=(-1.16, 0.00, 18.42) min=53 fuerza=11
+PRUEBA fin ronda=27 fase=2 vendido=13563 cuota=8000 vendidoExacto=13563 tipos=5 dinero=6100 patios=3/0 sala=4 suelo=2 mochila=22+0 pos=(0.97, 0.00, 37.78) min=55 fuerza=12
+PRUEBA fin ronda=28 fase=2 vendido=12882 cuota=9400 vendidoExacto=12882 tipos=5 dinero=4286 patios=3/0 sala=4 suelo=0 mochila=20+0 pos=(2.45, 0.00, 19.60) min=58 fuerza=12
+PRUEBA fin ronda=29 fase=2 vendido=16027 cuota=10900 vendidoExacto=16027 tipos=5 dinero=5673 patios=3/0 sala=4 suelo=1 mochila=3+0 pos=(-0.91, 0.00, 18.45) min=60 fuerza=12
+PRUEBA fin ronda=30 fase=2 vendido=18679 cuota=12500 vendidoExacto=18679 tipos=5 dinero=16K patios=7/0 sala=4 suelo=1 mochila=8+0 pos=(-18.06, 0.00, 26.46) min=63 fuerza=12
+PRUEBA fin ronda=31 fase=2 vendido=21869 cuota=14400 vendidoExacto=21869 tipos=6 dinero=8450 patios=7/0 sala=5 suelo=1 mochila=7+0 pos=(10.22, 0.00, 40.55) min=65 fuerza=12
+PRUEBA fin ronda=32 fase=2 vendido=19649 cuota=16400 vendidoExacto=19649 tipos=6 dinero=4318 patios=7/0 sala=5 suelo=0 mochila=26+0 pos=(-18.49, 0.00, 26.09) min=68 fuerza=13
+PRUEBA fin ronda=33 fase=2 vendido=19479 cuota=18700 vendidoExacto=19479 tipos=6 dinero=1812 patios=7/0 sala=5 suelo=1 mochila=25+0 pos=(1.10, 0.00, 21.12) min=70 fuerza=13
+PRUEBA fin ronda=34 fase=2 vendido=21374 cuota=21800 vendidoExacto=21374 tipos=6 dinero=21.5K patios=7/0 sala=5 suelo=0 mochila=17+0 pos=(11.66, 0.00, 30.42) min=73 fuerza=13
+PRUEBA fin ronda=35 fase=2 vendido=43857 cuota=25000 vendidoExacto=43857 tipos=6 dinero=28.9K patios=7/0 sala=5 suelo=0 mochila=0+1 pos=(-3.03, 0.00, 15.11) min=75 fuerza=13
+PRUEBA fin ronda=36 fase=2 vendido=30268 cuota=28900 vendidoExacto=30268 tipos=6 dinero=2195 patios=7/0 sala=5 suelo=0 mochila=10+1 pos=(-6.59, 0.00, 40.52) min=78 fuerza=14
+PRUEBA fin ronda=37 fase=2 vendido=27060 cuota=32800 vendidoExacto=27060 tipos=6 dinero=29.3K patios=7/0 sala=5 suelo=2 mochila=21+0 pos=(6.24, 0.00, 39.98) min=80 fuerza=14
+PRUEBA fin ronda=38 fase=2 vendido=33141 cuota=37400 vendidoExacto=33141 tipos=6 dinero=34.2K patios=7/0 sala=5 suelo=0 mochila=30+0 pos=(-16.64, 0.00, 26.12) min=83 fuerza=15
+PRUEBA fin ronda=39 fase=2 vendido=36858 cuota=42900 vendidoExacto=36858 tipos=7 dinero=37.4K patios=7/0 sala=6 suelo=3 mochila=15+0 pos=(11.02, 0.00, 22.62) min=86 fuerza=15
+PRUEBA fin ronda=40 fase=2 vendido=47360 cuota=49100 vendidoExacto=47360 tipos=7 dinero=38.7K patios=15/0 sala=6 suelo=0 mochila=0+0 pos=(2.50, 0.00, 19.10) min=88 fuerza=15
+PRUEBA fin ronda=41 fase=2 vendido=47577 cuota=56200 vendidoExacto=47577 tipos=7 dinero=49.9K patios=15/0 sala=6 suelo=0 mochila=24+0 pos=(7.53, 0.00, 43.90) min=91 fuerza=15
+PRUEBA fin ronda=42 fase=2 vendido=54937 cuota=64000 vendidoExacto=54937 tipos=7 dinero=60.5K patios=15/0 sala=6 suelo=0 mochila=26+0 pos=(7.30, 0.00, 23.46) min=94 fuerza=16
+PRUEBA fin ronda=43 fase=2 vendido=51594 cuota=72500 vendidoExacto=51594 tipos=8 dinero=52.1K patios=15/0 sala=7 suelo=0 mochila=21+0 pos=(-15.06, 0.00, 29.46) min=97 fuerza=16
+PRUEBA fin ronda=44 fase=2 vendido=43402 cuota=81900 vendidoExacto=43402 tipos=8 dinero=49.2K patios=15/0 sala=7 suelo=1 mochila=27+0 pos=(-7.46, 0.00, 22.96) min=99 fuerza=16
+PRUEBA fin ronda=45 fase=2 vendido=132270 cuota=93600 vendidoExacto=132270 tipos=8 dinero=79.6K patios=15/0 sala=7 suelo=2 mochila=1+0 pos=(-4.16, 0.00, 11.41) min=102 fuerza=16
+PRUEBA fin ronda=46 fase=2 vendido=89496 cuota=105300 vendidoExacto=89496 tipos=8 dinero=92.9K patios=15/0 sala=7 suelo=1 mochila=21+0 pos=(3.98, 0.00, 50.57) min=105 fuerza=17
+PRUEBA fin ronda=47 fase=2 vendido=56359 cuota=117000 vendidoExacto=56359 tipos=8 dinero=61.5K patios=15/0 sala=7 suelo=1 mochila=2+0 pos=(3.24, 0.00, 25.74) min=108 fuerza=17
+PRUEBA fin ronda=48 fase=2 vendido=98163 cuota=132600 vendidoExacto=98163 tipos=8 dinero=102.1K patios=15/0 sala=7 suelo=0 mochila=5+0 pos=(-4.11, 0.00, 17.05) min=111 fuerza=18
+PRUEBA fin ronda=49 fase=2 vendido=67187 cuota=148200 vendidoExacto=67187 tipos=8 dinero=72.6K patios=15/0 sala=7 suelo=1 mochila=15+0 pos=(-7.16, 0.00, 33.51) min=114 fuerza=18
+PRUEBA fin ronda=50 fase=4 vendido=165702 cuota=171600 vendidoExacto=165702 tipos=8 dinero=64.9K patios=15/0 sala=7 suelo=0 mochila=25+0 pos=(-1.75, 0.00, 28.73) min=117 fuerza=18
+PRUEBA GANADA en 7040.274 s
+PRUEBA fin ronda=40 fase=3 vendido=64 cuota=42900 vendidoExacto=64 tipos=8 dinero=65K patios=15/0 sala=7 suelo=0 mochila=25+0 pos=(0.38, 0.00, 7.03) min=117 fuerza=18
+PRUEBA prestamo deuda=36825 dinero=94427
+PRUEBA fin ronda=39 fase=2 vendido=64 cuota=42900 vendidoExacto=64 tipos=8 dinero=94.4K patios=15/0 sala=7 suelo=0 mochila=0+0 pos=(0.38, 0.00, 7.03) min=117 fuerza=18
+PRUEBA juanito cobro 1491 de 1491 vendido=29827
+PRUEBA fin ronda=40 fase=3 vendido=0 cuota=42900 vendidoExacto=0 tipos=8 dinero=122.8K patios=15/0 sala=7 suelo=0 mochila=18+0 pos=(-0.97, 0.00, 30.43) min=118 fuerza=18
+PRUEBA tras perder ronda=1 dinero=0 sala=0
+PRUEBA conectado=True 
+PRUEBA anfitrion t=1 jugadores=1 fase=0 ronda=1 bichos=0 mochila=0 vendido=0 dinero=1000 fuerza=0 servidor=broker.emqx.io
+PRUEBA anfitrion t=6 jugadores=1 fase=0 ronda=1 bichos=0 mochila=0 vendido=0 dinero=1000 fuerza=0 servidor=broker.emqx.io
+PRUEBA anfitrion t=11 jugadores=1 fase=0 ronda=1 bichos=0 mochila=0 vendido=0 dinero=1000 fuerza=0 servidor=broker.emqx.io
+PRUEBA anfitrion t=16 jugadores=1 fase=0 ronda=1 bichos=0 mochila=0 vendido=0 dinero=1000 fuerza=0 servidor=broker.emqx.io
+PRUEBA anfitrion t=21 jugadores=2 fase=1 ronda=1 bichos=0 mochila=0 vendido=0 dinero=1000 fuerza=0 otro=0/0 servidor=broker.emqx.io
+PRUEBA anfitrion t=26 jugadores=2 fase=1 ronda=1 bichos=1 mochila=0 vendido=0 dinero=1000 fuerza=0 otro=0/0 servidor=broker.emqx.io
+PRUEBA anfitrion t=32 jugadores=2 fase=1 ronda=1 bichos=3 mochila=0 vendido=0 dinero=1000 fuerza=0 otro=0/0 servidor=broker.emqx.io
+PRUEBA anfitrion t=37 jugadores=2 fase=1 ronda=1 bichos=4 mochila=0 vendido=0 dinero=1000 fuerza=0 otro=0/0 servidor=broker.emqx.io
+PRUEBA anfitrion t=42 jugadores=2 fase=1 ronda=1 bichos=5 mochila=0 vendido=0 dinero=1000 fuerza=0 otro=0/0 servidor=broker.emqx.io
+PRUEBA anfitrion t=48 jugadores=2 fase=1 ronda=1 bichos=6 mochila=1 vendido=171 dinero=1000 fuerza=0 otro=500/0 servidor=broker.emqx.io
+PRUEBA anfitrion t=53 jugadores=2 fase=1 ronda=1 bichos=7 mochila=1 vendido=171 dinero=1000 fuerza=0 otro=500/0 servidor=broker.emqx.io
+PRUEBA listos=0 de 2 fase=2
+PRUEBA anfitrion t=58 jugadores=2 fase=2 ronda=2 bichos=7 mochila=2 vendido=171 dinero=915 fuerza=0 otro=403/1 servidor=broker.emqx.io
+PRUEBA anfitrion t=64 jugadores=2 fase=2 ronda=2 bichos=7 mochila=2 vendido=171 dinero=915 fuerza=0 otro=403/1 servidor=broker.emqx.io
+PRUEBA anfitrion t=69 jugadores=1 fase=2 ronda=2 bichos=7 mochila=2 vendido=171 dinero=915 fuerza=0 servidor=broker.emqx.io
+PRUEBA anfitrion t=74 jugadores=2 fase=2 ronda=2 bichos=7 mochila=2 vendido=171 dinero=915 fuerza=0 otro=385/2 servidor=broker.emqx.io
+PRUEBA conectado=True 
+PRUEBA invitado t=0 jugadores=1 fase=0 ronda=1 bichos=0 mochila=0 vendido=0 dinero=0 fuerza=0 servidor=broker.emqx.io
+PRUEBA invitado t=5 jugadores=2 fase=1 ronda=1 bichos=1 mochila=0 vendido=0 dinero=0 fuerza=0 otro=1000/0 servidor=broker.emqx.io
+PRUEBA invitado t=11 jugadores=2 fase=1 ronda=1 bichos=2 mochila=0 vendido=0 dinero=0 fuerza=0 otro=1000/0 servidor=broker.emqx.io
+PRUEBA invitado t=17 jugadores=2 fase=1 ronda=1 bichos=4 mochila=0 vendido=0 dinero=0 fuerza=0 otro=1000/0 servidor=broker.emqx.io
+PRUEBA invitado t=22 jugadores=2 fase=1 ronda=1 bichos=5 mochila=0 vendido=0 dinero=0 fuerza=0 otro=1000/0 servidor=broker.emqx.io
+PRUEBA invitado t=27 jugadores=2 fase=1 ronda=1 bichos=5 mochila=0 vendido=171 dinero=500 fuerza=0 otro=1000/0 servidor=broker.emqx.io
+PRUEBA invitado t=32 jugadores=2 fase=1 ronda=1 bichos=7 mochila=0 vendido=171 dinero=500 fuerza=0 otro=1000/0 servidor=broker.emqx.io
+PRUEBA invitado t=38 jugadores=2 fase=2 ronda=2 bichos=7 mochila=0 vendido=171 dinero=403 fuerza=1 otro=915/0 servidor=broker.emqx.io
+PRUEBA invitado t=43 jugadores=2 fase=2 ronda=2 bichos=7 mochila=0 vendido=171 dinero=403 fuerza=1 otro=915/0 servidor=broker.emqx.io
+PRUEBA invitado sale con dinero=403 fuerza=1
+PRUEBA conectado=True 
+PRUEBA invitado t=0 jugadores=1 fase=0 ronda=1 bichos=0 mochila=0 vendido=0 dinero=0 fuerza=0 servidor=broker.emqx.io
+PRUEBA invitado t=6 jugadores=2 fase=2 ronda=2 bichos=7 mochila=0 vendido=171 dinero=385 fuerza=2 otro=915/0 servidor=broker.emqx.io
+PRUEBA invitado volvio al menu: Se perdió la conexión con la sala panel=Inicio
