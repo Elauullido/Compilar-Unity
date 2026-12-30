@@ -1,0 +1,115 @@
+== solo
+PRUEBA foto 00-menu
+PRUEBA foto 01-opciones
+PRUEBA foto 02-intro0
+PRUEBA foto 02-intro1
+PRUEBA foto 02-intro2
+PRUEBA foto 02-intro3
+PRUEBA foto 02-intro4
+PRUEBA intro termina=True
+PRUEBA nivel 0 celdas 3
+PRUEBA foto n0-a-fondo
+PRUEBA foto n0-b-atras
+PRUEBA foto n0-c-reja
+PRUEBA foto n0-d-medio
+PRUEBA resuelto=True
+PRUEBA foto n0-e-abierta
+PRUEBA avanzo=True
+PRUEBA nivel 1 celdas 3
+PRUEBA foto n1-a-fondo
+PRUEBA foto n1-b-atras
+PRUEBA foto n1-c-reja
+PRUEBA foto n1-d-medio
+PRUEBA resuelto=True
+PRUEBA foto n1-e-abierta
+PRUEBA avanzo=True
+PRUEBA nivel 2 celdas 3
+PRUEBA foto n2-a-fondo
+PRUEBA foto n2-b-atras
+PRUEBA foto n2-c-reja
+PRUEBA foto n2-d-medio
+PRUEBA resuelto=True
+PRUEBA foto n2-e-abierta
+PRUEBA avanzo=True
+PRUEBA nivel 3 celdas 3
+PRUEBA foto n3-a-fondo
+PRUEBA foto n3-b-atras
+PRUEBA foto n3-c-reja
+PRUEBA foto n3-d-medio
+PRUEBA resuelto=True
+PRUEBA foto n3-e-abierta
+PRUEBA avanzo=True
+PRUEBA nivel 4 celdas 3
+PRUEBA foto n4-a-fondo
+PRUEBA foto n4-b-atras
+PRUEBA foto n4-c-reja
+PRUEBA foto n4-d-medio
+PRUEBA resuelto=True
+PRUEBA foto n4-e-abierta
+PRUEBA avanzo=True
+PRUEBA nivel 5 celdas 3
+PRUEBA foto n5-a-fondo
+PRUEBA foto n5-b-atras
+PRUEBA foto n5-c-reja
+PRUEBA foto n5-d-medio
+PRUEBA resuelto=True
+PRUEBA foto n5-e-abierta
+PRUEBA final=True
+PRUEBA foto 90-final
+PRUEBA nivel 0 celdas 2
+PRUEBA resuelto=True
+PRUEBA avanzo=True
+PRUEBA nivel 1 celdas 2
+PRUEBA resuelto=True
+PRUEBA avanzo=True
+PRUEBA nivel 2 celdas 2
+PRUEBA resuelto=True
+PRUEBA avanzo=True
+PRUEBA nivel 3 celdas 2
+PRUEBA resuelto=True
+PRUEBA avanzo=True
+PRUEBA nivel 4 celdas 2
+PRUEBA resuelto=True
+PRUEBA avanzo=True
+PRUEBA nivel 5 celdas 2
+PRUEBA resuelto=True
+PRUEBA final=True
+PRUEBA nivel 0 celdas 4
+PRUEBA resuelto=True
+PRUEBA avanzo=True
+PRUEBA nivel 1 celdas 4
+PRUEBA resuelto=True
+PRUEBA avanzo=True
+PRUEBA nivel 2 celdas 4
+PRUEBA resuelto=True
+PRUEBA avanzo=True
+PRUEBA nivel 3 celdas 4
+PRUEBA resuelto=True
+PRUEBA avanzo=True
+PRUEBA nivel 4 celdas 4
+PRUEBA resuelto=True
+PRUEBA avanzo=True
+PRUEBA nivel 5 celdas 4
+PRUEBA resuelto=True
+PRUEBA final=True
+PRUEBA foto 91-pausa
+PRUEBA foto 92-teclado
+PRUEBA foto 93-celular
+PRUEBA terminada
+== anfitrion
+PRUEBA sala creada=True 
+PRUEBA invitados=1
+PRUEBA foto red-1-lobby-oculto
+PRUEBA en trampilla=1
+PRUEBA foto red-2-anfitrion
+PRUEBA abierta=True
+PRUEBA nivel anfitrion=1
+== invitado
+PRUEBA entro=True 
+PRUEBA celda invitado=1 en juego=True
+PRUEBA cogio=1
+PRUEBA foto red-3-invitado
+PRUEBA paso por la trampilla=1
+PRUEBA nivel invitado=1
+PRUEBA foto red-4-nivel2
+PRUEBA volvio al menu=True El anfitrión cerró la sala
