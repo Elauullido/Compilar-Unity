@@ -1,0 +1,94 @@
+name: Compilar Cerrojo
+on:
+  push:
+    branches: [cerrojo]
+    paths: ["juegos/Cerrojo/**", ".github/workflows/cerrojo.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cerrojo
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1
+      matrix:
+        plataforma: [StandaloneLinux64, StandaloneWindows64, Android]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Liberar espacio
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+      - uses: game-ci/unity-builder@v6
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: juegos/Cerrojo
+          targetPlatform: ${{ matrix.plataforma }}
+          buildName: Cerrojo
+          versioning: None
+          allowDirtyBuild: true
+          buildMethod: BuildScript.Build
+
+      - name: Prueba automática con capturas
+        if: ${{ matrix.plataforma == 'StandaloneLinux64' }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
+          APP=juegos/Cerrojo/Build
+          sudo chmod +x "$APP/Cerrojo"
+          sudo chown -R "$USER" "$APP"
+          mkdir -p capturas
+          jugar() { t=$1; shift; timeout $t xvfb-run -a -s "-screen 0 1280x720x24" "$APP/Cerrojo" -prueba "$PWD/capturas" "$@" -screen-width 1280 -screen-height 720 -screen-fullscreen 0; }
+          jugar 1800 -logFile "$PWD/capturas/solo.log" || true
+          # Prueba en linea: anfitrion e invitado en la misma sala
+          jugar 240 -crear -logFile "$PWD/capturas/anfitrion.log" &
+          for i in $(seq 1 90); do [ -s capturas/codigo.txt ] && break; sleep 1; done
+          jugar 200 -unirse "$(cat capturas/codigo.txt)" -logFile "$PWD/capturas/invitado.log" || true
+          wait || true
+          for f in solo anfitrion invitado; do echo "== $f"; grep -E -A6 "PRUEBA|Exception" capturas/$f.log | grep -E "PRUEBA|Exception|^ +at |\(at " | head -150; done > capturas/resumen.txt || true
+          cat capturas/resumen.txt
+          rm capturas/*.log capturas/codigo.txt
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          mv capturas /tmp/capturas
+          git checkout --orphan capturas-cerrojo
+          git rm -rfq --cached .
+          cp /tmp/capturas/* .
+          git add ./*.png resumen.txt
+          git commit -qm "Capturas de prueba"
+          git push -f origin capturas-cerrojo
+
+      - name: Empaquetar
+        if: ${{ matrix.plataforma != 'StandaloneLinux64' }}
+        run: |
+          mkdir -p salida
+          if [ "${{ matrix.plataforma }}" = "Android" ]; then
+            cp juegos/Cerrojo/Build/Cerrojo.apk salida/
+          else
+            (cd juegos/Cerrojo/Build && zip -qr "$GITHUB_WORKSPACE/salida/Cerrojo-Windows.zip" . -x '*DoNotShip*')
+          fi
+      - uses: actions/upload-artifact@v4
+        if: ${{ matrix.plataforma != 'StandaloneLinux64' }}
+        with:
+          name: ${{ matrix.plataforma }}
+          path: salida
+
+  publicar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: salida
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view cerrojo-v1 >/dev/null 2>&1 || gh release create cerrojo-v1 --target "$GITHUB_SHA" --latest=false \
+            --title "Cerrojo" --notes "APK para Android y ZIP para Windows (descomprimir y abrir Cerrojo.exe). De 2 a 4 jugadores con código de sala, o solo."
+          gh release upload cerrojo-v1 salida/Cerrojo.apk salida/Cerrojo-Windows.zip --clobber
