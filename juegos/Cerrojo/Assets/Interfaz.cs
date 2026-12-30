@@ -222,7 +222,7 @@ public partial class Juego
         var reloj = new GUIStyle(eSub) { alignment = TextAnchor.MiddleRight };
         if (t < 30) reloj.normal.textColor = new Color(1, 0.3f, 0.25f);
         GUI.Label(new Rect(360, 22, 115, 36), t / 60 + ":" + (t % 60).ToString("00"), reloj);
-        GUI.Label(new Rect(36, 56, 440, 52), sala.Pistas[sala.nivel] == null ? "" : Sala.Pistas[sala.nivel], new GUIStyle(eChico) { alignment = TextAnchor.UpperLeft });
+        GUI.Label(new Rect(36, 56, 440, 52), Sala.Pistas[sala.nivel], new GUIStyle(eChico) { alignment = TextAnchor.UpperLeft });
         GUI.Label(new Rect(36, 114, 440, 28), "Estás en la celda " + (celda + 1), new GUIStyle(eChico) { alignment = TextAnchor.MiddleLeft });
         if (enLinea) GUI.Label(new Rect(W - 470, 36, 290, 40), "Código: " + (verCodigo ? red.Codigo : "* * * * * *"), new GUIStyle(eChico) { alignment = TextAnchor.MiddleRight });
         for (int i = 0; i < mensajes.Count; i++)
