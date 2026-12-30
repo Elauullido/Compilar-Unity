@@ -17,6 +17,42 @@ public static class BuildScript
         AssetDatabase.CreateAsset(m, ruta);
     }
 
+    static Texture2D Imagen(string ruta)
+    {
+        AssetDatabase.ImportAsset(ruta);
+        var i = (TextureImporter)AssetImporter.GetAtPath(ruta);
+        i.textureType = TextureImporterType.Default;
+        i.npotScale = TextureImporterNPOTScale.None;
+        i.mipmapEnabled = false;
+        i.alphaIsTransparency = true;
+        i.wrapMode = TextureWrapMode.Clamp;
+        i.textureCompression = TextureImporterCompression.Uncompressed;
+        i.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(ruta);
+    }
+
+    // Icono propio y sin la pantalla de "Made with Unity"
+    static void Marca(BuildTarget destino)
+    {
+        Imagen("Assets/Resources/Logo.png");
+        var icono = Imagen("Assets/Iconos/icono.png");
+        var fondo = Imagen("Assets/Iconos/fondo.png");
+        var frente = Imagen("Assets/Iconos/frente.png");
+        PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icono }, IconKind.Any);
+        if (destino == BuildTarget.Android)
+            foreach (var tipo in PlayerSettings.GetSupportedIconKinds(NamedBuildTarget.Android))
+            {
+                var iconos = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, tipo);
+                foreach (var i in iconos)
+                    if (i.maxLayerCount > 1) i.SetTextures(fondo, frente);
+                    else i.SetTexture(icono);
+                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, tipo, iconos);
+            }
+        PlayerSettings.SplashScreen.show = false;
+        PlayerSettings.SplashScreen.showUnityLogo = false;
+        Debug.Log("Pantalla de Unity activa: " + PlayerSettings.SplashScreen.show);
+    }
+
     [MenuItem("Juego/Compilar")]
     public static void Build()
     {
@@ -61,6 +97,8 @@ public static class BuildScript
         }
         else if (destino == BuildTarget.StandaloneLinux64) salida = "Build/GelatinaSA";
         else { PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; }
+
+        Marca(destino);
 
         var ps = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
         var entrada = ps.FindProperty("activeInputHandler");

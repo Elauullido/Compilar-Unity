@@ -53,7 +53,7 @@ jobs:
           wait || true
           grep -hE -A12 "PRUEBA|Exception" capturas/anfitrion.log capturas/invitado.log | grep -E "PRUEBA|Exception|^ +at |\(at |:[A-Za-z_]+\(" | head -160 >> capturas/resumen.txt || true
           cat capturas/resumen.txt
-          rm capturas/*.log capturas/codigo.txt
+          rm -f capturas/*.log capturas/codigo.txt
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
           mv capturas /tmp/capturas
@@ -91,6 +91,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view gelatina-v11 >/dev/null 2>&1 || gh release create gelatina-v11 --target "$GITHUB_SHA" --latest=false \
+          gh release view gelatina-v12 >/dev/null 2>&1 || gh release create gelatina-v12 --target "$GITHUB_SHA" --latest=false \
             --title "Gelatina S.A." --notes "APK para Android y ZIP para Windows (descomprimir y abrir GelatinaSA.exe). Cooperativo de hasta 4 con codigo de sala."
-          gh release upload gelatina-v11 salida/GelatinaSA.apk salida/GelatinaSA-Windows.zip --clobber
+          gh release upload gelatina-v12 salida/GelatinaSA.apk salida/GelatinaSA-Windows.zip --clobber

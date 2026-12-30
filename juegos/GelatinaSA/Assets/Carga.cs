@@ -68,8 +68,9 @@ public partial class Juego
             float x = Mathf.Repeat(i * 197.3f, W), y = 760 - Mathf.Repeat(t * (22 + i % 5 * 9) + i * 131, 820), lado = 20 + i % 4 * 14;
             Dib(Ico.Gota, new Rect(x, y, lado, lado), Alfa(i % 2 == 0 ? Lima : Rosa, 0.14f));
         }
-        Logo(new Rect(W / 2 - 340, 70, 680, 200), 110);
-        Mascota(new Vector2(W / 2, 455), 70, t);
+        // El logo late suave mientras carga
+        float late = 1 + Mathf.Sin(t * 3.4f) * 0.015f;
+        Logo(new Rect(W / 2 - 320 * late, 260 - 220 * late, 640 * late, 440 * late));
         var barra = new Rect(W / 2 - 320, 530, 640, 38);
         Barra(barra, avanceVisto, Lima, true);
         Titular(barra, Mathf.RoundToInt(avanceVisto * 100) + "%", 22, Crema);

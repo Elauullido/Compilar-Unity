@@ -107,18 +107,13 @@ public partial class Juego
 
     void Velo(float a) => Fondo(new Rect(0, 0, W, 720), Alfa(Tinta, a));
 
-    void Logo(Rect r, int talla)
+    Texture2D logo;
+
+    // El logotipo, ajustado dentro del recuadro sin deformarse
+    void Logo(Rect r)
     {
-        var l = new Rect(r.x, r.y, r.width, talla * 1.15f);
-        Texto(new Rect(l.x, l.y + 6, l.width, l.height), "GELATINA", talla, Oscurecer(Lima, 0.3f), TextAnchor.MiddleCenter, true, talla * 0.085f);
-        Texto(l, "GELATINA", talla, Lima, TextAnchor.MiddleCenter, true);
-        // Mitad de arriba mas clara: brillo de gelatina
-        GUI.BeginGroup(new Rect(l.x, l.y, l.width, l.height * 0.48f));
-        Texto(new Rect(0, 0, l.width, l.height), "GELATINA", talla, Claro(Lima, 0.45f), TextAnchor.MiddleCenter, true);
-        GUI.EndGroup();
-        var s = new Rect(r.center.x - talla * 0.8f, l.yMax - talla * 0.06f, talla * 1.6f, talla * 0.58f);
-        Carta(s, Rosa, 14);
-        Titular(s, "S. A.", Mathf.RoundToInt(talla * 0.38f), Crema);
+        if (logo == null) logo = Resources.Load<Texture2D>("Logo");
+        if (logo != null) GUI.DrawTexture(r, logo, ScaleMode.ScaleToFit);
     }
 
     // ---------- Menu principal ----------
@@ -160,7 +155,7 @@ public partial class Juego
     void MenuPrincipal()
     {
         Imagen(new Rect(0, 0, Mathf.Min(W, 820), 720), tLado, Alfa(Tinta, 0.96f));
-        Logo(new Rect(30, 34, 500, 200), 100);
+        Logo(new Rect(30, 18, 500, 220));
         float x = 80, y = 248, ancho = 400;
         bool hayPartida = ronda > 1;
         if (Boton(new Rect(x, y, ancho, 76), hayPartida ? "CONTINUAR · Ronda " + ronda : "JUGAR", Lima, (int)Ico.Jugar)) JugarDesdeMenu();
