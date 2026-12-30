@@ -15,7 +15,7 @@ public partial class Juego : MonoBehaviour
     class Otro
     {
         public Red.Conexion con; public string nombre = "Jugador"; public int celda = -1, verCelda = -1;
-        public Vector3 pos; public float giro; public Transform avatar; public TextMesh cartel;
+        public Vector3 pos; public float giro; public Transform avatar; public Muneco muneco; public TextMesh cartel;
     }
 
     Pantalla pantalla = Pantalla.Carga, volverDeOpciones = Pantalla.Inicio;
@@ -26,6 +26,7 @@ public partial class Juego : MonoBehaviour
     string nombre = "", codigo = "", aviso = "";
     int miCelda, celda, celdasPractica = 2;
     Vector3[] sitios = new Vector3[4];
+    float verde = 0.35f, tLatido;
     float giroX = 6, giroY, sens = 2, gamma = 1.25f, saturacion = 1.15f, gris = 0.22f, volumen = 0.8f;
     bool verCodigo, pausa, teclado, chat;
     int sel, tecladoDe = -1;
@@ -62,6 +63,7 @@ public partial class Juego : MonoBehaviour
         saturacion = PlayerPrefs.GetFloat("sat", 1.15f);
         gris = PlayerPrefs.GetFloat("gris", 0.22f);
         volumen = PlayerPrefs.GetFloat("vol", 0.8f);
+        verde = PlayerPrefs.GetFloat("verde", 0.35f);
 
         cam = new GameObject("Camara").AddComponent<Camera>();
         cam.gameObject.AddComponent<AudioListener>();
@@ -104,6 +106,7 @@ public partial class Juego : MonoBehaviour
         CrearSonidos();
         Paso(0.85f, "Escondiendo las llaves");
         yield return null;
+        CrearTitere();
         Escenario();
         Paso(1, "No mires atrás");
         // La barra llega al final antes de entrar
@@ -119,6 +122,7 @@ public partial class Juego : MonoBehaviour
         filtro.material.SetFloat("_Gamma", gamma);
         filtro.material.SetFloat("_Sat", saturacion);
         filtro.material.SetFloat("_Gris", gris);
+        filtro.material.SetFloat("_Verde", verde);
         AudioListener.volume = volumen;
     }
 
@@ -178,6 +182,8 @@ public partial class Juego : MonoBehaviour
     void Salir(string motivo)
     {
         Desconectar();
+        TerminarIntro();
+        Callar();
         pausa = teclado = chat = false; tPuerta = -1; valvula = -1;
         aviso = motivo;
         pantalla = Pantalla.Inicio;
@@ -202,6 +208,7 @@ public partial class Juego : MonoBehaviour
         pantalla = Pantalla.Juego;
         pausa = teclado = chat = false;
         Capturar(true);
+        if (sala.nivel == 0) IniciarIntro();
     }
 
     void Nivel(int n, int celdas)
@@ -218,6 +225,7 @@ public partial class Juego : MonoBehaviour
         giroX = 6; giroY = 0; sel = 0; tPuerta = -1; girando = 0; valvula = -1;
         teclado = false;
         tTitulo = 4.5f;
+        pendiente = "sala" + (sala.nivel + 1);
     }
 
     void Capturar(bool si)
@@ -326,9 +334,10 @@ public partial class Juego : MonoBehaviour
                 var nueva = Sala.Leer(p[1]);
                 bool otra = sala == null || pantalla != Pantalla.Juego || nueva.nivel != sala.nivel || nueva.semilla != sala.semilla || nueva.celdas != sala.celdas;
                 bool abre = !otra && nueva.abierta && !sala.abierta;
+                bool expiro = sala != null && pantalla == Pantalla.Juego && nueva.nivel == sala.nivel && nueva.semilla != sala.semilla && sala.tiempo < 2;
                 sala = nueva;
                 if (abre) Sonar("puerta");
-                if (otra) { celda = Mathf.Clamp(celda, 0, sala.celdas - 1); NuevoMundo(); if (pantalla != Pantalla.Juego) EntrarAlJuego(); }
+                if (otra) { celda = Mathf.Clamp(celda, 0, sala.celdas - 1); NuevoMundo(); if (expiro) pendiente = "tiempo"; if (pantalla != Pantalla.Juego) EntrarAlJuego(); }
                 else Sincronizar();
                 break;
             case "V": Resultado(int.Parse(a[0]), a[1]); break;
@@ -359,24 +368,18 @@ public partial class Juego : MonoBehaviour
         foreach (var par in otros)
         {
             var o = par.Value;
-            if (pantalla != Pantalla.Juego || o.verCelda < 0) { if (o.avatar != null) o.avatar.gameObject.SetActive(false); continue; }
+            if (pantalla != Pantalla.Juego || intro || o.verCelda < 0) { if (o.avatar != null) o.avatar.gameObject.SetActive(false); continue; }
             if (o.avatar == null)
             {
-                o.avatar = new GameObject("Preso").transform;
-                var color = Color.Lerp(TonoLlave[par.Key % 4], new Color(0.35f, 0.3f, 0.25f), 0.55f);
-                var ropa = Mat(color, texPapel);
-                var piel = Mat(new Color(0.75f, 0.55f, 0.42f));
-                Pieza(o.avatar, PrimitiveType.Capsule, new Vector3(0, 0.82f, 0), new Vector3(0.46f, 0.5f, 0.34f), ropa);
-                foreach (var x in new[] { -0.3f, 0.3f }) Pieza(o.avatar, PrimitiveType.Capsule, new Vector3(x, 0.92f, 0), new Vector3(0.13f, 0.34f, 0.13f), ropa);
-                foreach (var x in new[] { -0.12f, 0.12f }) Pieza(o.avatar, PrimitiveType.Capsule, new Vector3(x, 0.24f, 0), new Vector3(0.17f, 0.26f, 0.17f), Mat(new Color(0.15f, 0.14f, 0.13f)));
-                Pieza(o.avatar, PrimitiveType.Sphere, new Vector3(0, 1.48f, 0), Vector3.one * 0.34f, piel);
-                foreach (var x in new[] { -0.07f, 0.07f }) Pieza(o.avatar, PrimitiveType.Sphere, new Vector3(x, 1.51f, 0.155f), Vector3.one * 0.045f, Mat(Color.black));
-                o.cartel = Letrero(o.avatar, new Vector3(0, 1.85f, 0), 0, o.nombre, 0.13f, Color.white);
+                o.muneco = CrearMuneco(par.Key % 4);
+                o.avatar = o.muneco.raiz;
+                o.cartel = Letrero(o.avatar, new Vector3(0, 1.95f, 0), 0, o.nombre, 0.13f, Color.white);
                 o.avatar.position = o.pos;
             }
             o.avatar.gameObject.SetActive(true);
             o.avatar.position = Vector3.Distance(o.avatar.position, o.pos) > 3 ? o.pos : Vector3.Lerp(o.avatar.position, o.pos, 12 * Time.deltaTime);
             o.avatar.rotation = Quaternion.Slerp(o.avatar.rotation, Quaternion.Euler(0, o.giro, 0), 12 * Time.deltaTime);
+            Caminar(o.muneco);
             o.cartel.text = o.nombre;
             var mira = o.cartel.transform.position - cam.transform.position;
             mira.y = 0;
@@ -466,6 +469,7 @@ public partial class Juego : MonoBehaviour
 
     bool Ajena(Toque q)
     {
+        if (q.clase == "tv") return false;
         if (q.clase == "obj")
         {
             var o = sala.Obj(q.a);
@@ -480,6 +484,7 @@ public partial class Juego : MonoBehaviour
     string Describir(Toque q)
     {
         if (q == null) return "";
+        if (q.clase == "tv") return "Escuchar de nuevo";
         if (Ajena(q)) return "Está en otra celda";
         var s = Sostenido;
         switch (q.clase)
@@ -517,6 +522,7 @@ public partial class Juego : MonoBehaviour
 
     void Interactuar(Toque q)
     {
+        if (q != null && q.clase == "tv") { DecirVoz("sala" + (sala.nivel + 1)); return; }
         if (q == null || sala.abierta && q.clase != "obj") return;
         if (Ajena(q)) { Avisar("Está en otra celda"); return; }
         var s = Sostenido;
@@ -583,6 +589,7 @@ public partial class Juego : MonoBehaviour
         if (red != null) Recibir();
         if (pantalla == Pantalla.Carga) return;
         AnimarMundo(Time.deltaTime);
+        AnimarTitere();
         if (prueba && vista) { cam.transform.position = camPos; cam.transform.LookAt(camMira); DibujarOtros(); ActualizarMano(); if (pantalla == Pantalla.Juego) Reglas(); return; }
         if (pantalla != Pantalla.Juego)
         {
@@ -594,6 +601,15 @@ public partial class Juego : MonoBehaviour
             if (enLinea && !invitado && red != null && (tLobby += Time.deltaTime) > 1.5f) MandarLobby();
             return;
         }
+        if (intro)
+        {
+            Cinematica();
+            DibujarOtros();
+            if (mano != null) mano.gameObject.SetActive(false);
+            Reglas();
+            return;
+        }
+        if (pendiente != null) { DecirVoz(pendiente); pendiente = null; }
         Controles();
         Reglas();
         DibujarOtros();
@@ -608,16 +624,20 @@ public partial class Juego : MonoBehaviour
         tAviso -= dt; tTitulo -= dt; tRojo = Mathf.Max(0, tRojo - dt);
         float alarma = sala.tiempo < 30 && !sala.abierta ? 0.25f + 0.2f * Mathf.Sin(Time.time * 6) : 0;
         filtro.material.SetFloat("_Rojo", Mathf.Max(tRojo, alarma));
+        if (alarma > 0 && !intro && (tLatido += dt) > 0.9f) { tLatido = 0; Sonar("latido"); }
+        // El reloj no corre mientras dura la animacion
+        if (intro && !invitado) dt = 0;
         if (!invitado)
         {
             sala.Avanzar(dt);
             total += dt;
-            if (!sala.abierta && sala.tiempo <= 0)
+            if (!intro && !sala.abierta && sala.tiempo <= 0)
             {
                 Sonar("error");
                 Decir("Se acabó el tiempo. La sala vuelve a empezar.");
                 if (enLinea) red.Todos("X Se acabó el tiempo. La sala vuelve a empezar.");
                 Nivel(sala.nivel, sala.celdas);
+                pendiente = "tiempo";
                 return;
             }
             // Para avanzar, todos los jugadores deben estar en su puerta
@@ -648,6 +668,8 @@ public partial class Juego : MonoBehaviour
     void Terminar()
     {
         pantalla = Pantalla.Final;
+        TerminarIntro();
+        DecirVoz("final");
         pausa = teclado = chat = false;
         Cursor.lockState = CursorLockMode.None;
         Sonar("listo");

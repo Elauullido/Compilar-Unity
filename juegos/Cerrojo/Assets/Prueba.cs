@@ -51,9 +51,21 @@ public partial class Juego
         yield return Foto("00-menu");
         pantalla = Pantalla.Opciones;
         yield return Foto("01-opciones");
+        // Capturas de la animacion del comienzo
+        Practicar(3);
+        foreach (var toma in new[] { (0, 4.5f), (1, 3f), (2, 3f), (3, 2.5f), (4, 3.5f) })
+        {
+            float tope = Time.realtimeSinceStartup + 90;
+            while (intro && (parte < toma.Item1 || tParte < toma.Item2) && Time.realtimeSinceStartup < tope) yield return null;
+            yield return Foto("02-intro" + toma.Item1);
+        }
+        float limiteIntro = Time.realtimeSinceStartup + 60;
+        while (intro && Time.realtimeSinceStartup < limiteIntro) yield return null;
+        Debug.Log("PRUEBA intro termina=" + !intro);
         foreach (int n in new[] { 3, 2, 4 })
         {
             Practicar(n);
+            SaltarIntro();
             for (int l = 0; l < Sala.Niveles; l++)
             {
                 Debug.Log("PRUEBA nivel " + sala.nivel + " celdas " + n);
@@ -100,13 +112,14 @@ public partial class Juego
             if (n == 3) yield return Foto("90-final");
         }
         Practicar(3);
+        SaltarIntro();
         pausa = true;
         yield return Foto("91-pausa");
         pausa = false; teclado = true;
         sala = Sala.Crear(1, 3, 5); NuevoMundo(); teclado = true; tecladoDe = 0; tTitulo = 0;
         yield return Foto("92-teclado");
         // Vista con los botones del celular
-        teclado = false; tactil = true; Practicar(2); tTitulo = 0; vista = true;
+        teclado = false; tactil = true; Practicar(2); SaltarIntro(); tTitulo = 0; vista = true;
         camPos = new Vector3(0, 1.6f, -0.9f); camMira = new Vector3(1.5f, 1, 1);
         yield return Foto("93-celular");
         Debug.Log("PRUEBA terminada");
@@ -126,6 +139,7 @@ public partial class Juego
         yield return Foto("red-1-lobby-oculto");
         if (otros.Count == 0) { Application.Quit(); yield break; }
         Empezar(2); MandarEstado();
+        SaltarIntro();
         yield return new WaitForSecondsRealtime(7);
         Debug.Log("PRUEBA en trampilla=" + sala.En(Lugar.Trampilla, 0).Count);
         yield return Foto("red-2-anfitrion");
@@ -151,6 +165,7 @@ public partial class Juego
         while (pantalla != Pantalla.Juego && Time.realtimeSinceStartup < limite) yield return null;
         Debug.Log("PRUEBA celda invitado=" + celda + " en juego=" + (pantalla == Pantalla.Juego));
         if (pantalla != Pantalla.Juego) { Application.Quit(); yield break; }
+        SaltarIntro();
         yield return new WaitForSecondsRealtime(1.5f);
         var mia = sala.En(Lugar.Suelo, celda).FirstOrDefault();
         if (mia != null) { Accion("C " + mia.id); yield return new WaitForSecondsRealtime(1.5f); }

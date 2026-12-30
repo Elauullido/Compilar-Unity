@@ -89,6 +89,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view cerrojo-v1 >/dev/null 2>&1 || gh release create cerrojo-v1 --target "$GITHUB_SHA" --latest=false \
-            --title "Cerrojo" --notes "APK para Android y ZIP para Windows (descomprimir y abrir Cerrojo.exe). De 2 a 4 jugadores con código de sala, o solo."
-          gh release upload cerrojo-v1 salida/Cerrojo.apk salida/Cerrojo-Windows.zip --clobber
+          gh release view cerrojo-v2 >/dev/null 2>&1 || gh release create cerrojo-v2 --target "$GITHUB_SHA" --latest=false \
+            --title "Cerrojo 2 - El Cerrajero" --notes "APK para Android y ZIP para Windows (descomprimir y abrir Cerrojo.exe). De 2 a 4 jugadores con código de sala, o solo."
+          gh release upload cerrojo-v2 salida/Cerrojo.apk salida/Cerrojo-Windows.zip --clobber

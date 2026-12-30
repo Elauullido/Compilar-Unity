@@ -100,8 +100,8 @@ public partial class Juego
             case Pantalla.Unirse: PantallaUnirse(); break;
             case Pantalla.Opciones: Opciones(); break;
             case Pantalla.Lobby: Lobby(); break;
-            case Pantalla.Juego: Hud(); break;
-            case Pantalla.Final: Final(); break;
+            case Pantalla.Juego: if (!intro) Hud(); DibujarCine(); break;
+            case Pantalla.Final: Final(); DibujarCine(); break;
         }
     }
 
@@ -169,12 +169,14 @@ public partial class Juego
         float g = Deslizar(160, "Gamma", gamma, 0.8f, 1.8f), s = Deslizar(220, "Saturación", saturacion, 0.5f, 1.6f);
         float gr = Deslizar(280, "Tono gris", gris, 0, 0.7f), v = Deslizar(340, "Volumen", volumen, 0, 1);
         sens = Deslizar(400, "Sensibilidad", sens, 0.5f, 5);
+        float ve = Deslizar(450, "Tono película", verde, 0, 1);
+        if (ve != verde) { verde = ve; AplicarImagen(); }
         if (g != gamma || s != saturacion || gr != gris || v != volumen) { gamma = g; saturacion = s; gris = gr; volumen = v; AplicarImagen(); }
-        if (!tactil && Centro(470, Screen.fullScreen ? "Poner en ventana" : "Pantalla completa")) Screen.fullScreen = !Screen.fullScreen;
-        if (Centro(550, "Volver"))
+        if (!tactil && Centro(510, Screen.fullScreen ? "Poner en ventana" : "Pantalla completa")) Screen.fullScreen = !Screen.fullScreen;
+        if (Centro(580, "Volver"))
         {
             PlayerPrefs.SetFloat("gamma", gamma); PlayerPrefs.SetFloat("sat", saturacion); PlayerPrefs.SetFloat("gris", gris);
-            PlayerPrefs.SetFloat("vol", volumen); PlayerPrefs.SetFloat("sens", sens); PlayerPrefs.Save();
+            PlayerPrefs.SetFloat("vol", volumen); PlayerPrefs.SetFloat("verde", verde); PlayerPrefs.SetFloat("sens", sens); PlayerPrefs.Save();
             pantalla = volverDeOpciones;
         }
     }

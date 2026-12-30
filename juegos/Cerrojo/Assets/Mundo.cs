@@ -21,6 +21,8 @@ public partial class Juego
     readonly List<Renderer> pilotos = new List<Renderer>();
     readonly List<Light> luces = new List<Light>(), lucesPuerta = new List<Light>();
     readonly Dictionary<int, Transform> cosas = new Dictionary<int, Transform>();
+    readonly List<TextMesh> relojes = new List<TextMesh>();
+    readonly List<Transform> cadenas = new List<Transform>();
     Material rojoVivo, verdeVivo, rojoApagado, ambarVivo;
 
     float CentroX(int celda) => celda * Ancho;
@@ -40,7 +42,7 @@ public partial class Juego
         if (mundo != null) { mundo.gameObject.SetActive(false); Destroy(mundo.gameObject); }
         mundo = new GameObject("Mundo").transform;
         raizCosas = Grupo(mundo, Vector3.zero, "cosas");
-        vistas.Clear(); puertas.Clear(); pilotos.Clear(); luces.Clear(); lucesPuerta.Clear(); cosas.Clear();
+        vistas.Clear(); puertas.Clear(); pilotos.Clear(); luces.Clear(); lucesPuerta.Clear(); cosas.Clear(); relojes.Clear(); cadenas.Clear();
         rojoVivo = Brillante(new Color(1, 0.08f, 0.05f), 1.4f);
         verdeVivo = Brillante(new Color(0.15f, 1, 0.3f), 1.3f);
         rojoApagado = Mat(new Color(0.25f, 0.03f, 0.03f));
@@ -93,6 +95,31 @@ public partial class Juego
         Pieza(c, PrimitiveType.Cube, new Vector3(-1.5f, 0.82f, -2.55f), new Vector3(1.3f, 0.08f, 0.7f), madera, true);
         foreach (var p in new[] { new Vector2(-2.08f, -2.83f), new Vector2(-0.92f, -2.83f), new Vector2(-2.08f, -2.27f), new Vector2(-0.92f, -2.27f) })
             Pieza(c, PrimitiveType.Cube, new Vector3(p.x, 0.4f, p.y), new Vector3(0.08f, 0.8f, 0.08f), madera);
+        // Azulejos sucios en la parte baja
+        var azulejo = Mat(Color.white, texAzulejo, 1.5f, 1, 0.5f);
+        var azulejoLado = Mat(Color.white, texAzulejo, 1.5f, 1, 0.501f);
+        foreach (var x in new[] { -1.65f, 1.65f }) Pieza(c, PrimitiveType.Cube, new Vector3(x, 0.6f, Fondo - 0.004f), new Vector3(1.7f, 1.2f, 0.01f), azulejoLado);
+        Pieza(c, PrimitiveType.Cube, new Vector3(0, 0.6f, -Fondo + 0.004f), new Vector3(Ancho, 1.2f, 0.01f), azulejo);
+        // Reloj de cuenta regresiva
+        Pieza(c, PrimitiveType.Cube, new Vector3(-1.55f, 2.55f, Fondo - 0.05f), new Vector3(0.95f, 0.36f, 0.1f), Mat(new Color(0.03f, 0.02f, 0.02f), null, 1, 1, 0.5f));
+        relojes.Add(Letrero(c, new Vector3(-1.55f, 2.55f, Fondo - 0.11f), 0, "00:00", 0.25f, new Color(1, 0.12f, 0.08f), true));
+        // Televisor viejo con el Cerrajero
+        var carcasa = Mat(new Color(0.24f, 0.21f, 0.17f), texOxido, 1, 1, 0.3f, 0.2f);
+        var tv = Pieza(c, PrimitiveType.Cube, new Vector3(1.45f, 2.55f, Fondo - 0.14f), new Vector3(0.94f, 0.62f, 0.28f), carcasa);
+        Tocable(tv, "tv", i, 0, new Vector3(0.96f, 0.64f, 0.34f));
+        Pieza(c, PrimitiveType.Quad, new Vector3(1.4f, 2.55f, Fondo - 0.285f), new Vector3(0.74f, 0.47f, 1), matPantalla);
+        foreach (var y in new[] { 2.66f, 2.5f }) Pieza(c, PrimitiveType.Sphere, new Vector3(1.85f, y, Fondo - 0.28f), Vector3.one * 0.055f, Mat(new Color(0.08f, 0.07f, 0.06f)));
+        // Cadenas colgando
+        var eslabon = Mat(new Color(0.4f, 0.36f, 0.32f), texOxido, 1, 1, 0.45f, 0.75f);
+        foreach (var p in new[] { new Vector3(-1.95f, Alto, 1.9f), new Vector3(1.9f, Alto, -1.2f) })
+        {
+            var cadena = Grupo(c, p, "cadena");
+            int largo = p.x < 0 ? 9 : 13;
+            for (int k = 0; k < largo; k++)
+                CrearAro(cadena, new Vector3(0, -0.05f - k * 0.085f, 0), 0.1f, eslabon).localRotation = Quaternion.Euler(0, k % 2 * 90, 0);
+            CrearAro(cadena, new Vector3(0, -0.1f - largo * 0.085f, 0), 0.19f, eslabon);
+            cadenas.Add(cadena);
+        }
         // Detalles: rejilla, tubo y manchas
         var tubo = Mat(new Color(0.3f, 0.28f, 0.25f), texOxido, 1, 4, 0.3f, 0.5f);
         var t = Pieza(c, PrimitiveType.Cylinder, new Vector3(0, 3.05f, -2.85f), new Vector3(0.14f, Ancho / 2, 0.14f), tubo);
@@ -438,6 +465,9 @@ public partial class Juego
             puertas[i].localPosition = p;
         }
         float t = Time.time;
+        int seg = Mathf.Max(0, Mathf.CeilToInt(sala.tiempo));
+        foreach (var r in relojes) r.text = (seg / 60).ToString("00") + ":" + (seg % 60).ToString("00");
+        for (int i = 0; i < cadenas.Count; i++) cadenas[i].localRotation = Quaternion.Euler(Mathf.Sin(t * 0.9f + i) * 2.5f, 0, Mathf.Cos(t * 0.7f + i * 2) * 2.5f);
         for (int i = 0; i < luces.Count; i++)
         {
             float n = Mathf.PerlinNoise(t * 9, i * 7.3f);

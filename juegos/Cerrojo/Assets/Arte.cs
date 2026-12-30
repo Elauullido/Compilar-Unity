@@ -9,7 +9,7 @@ public partial class Juego
     Shader shaderTexto;
     Font fuenteTexto, fuenteTitulo;
     Material matTexto;
-    Texture2D texMuro, texSuelo, texMetal, texOxido, texMadera, texPapel;
+    Texture2D texAzulejo, texMuro, texSuelo, texMetal, texOxido, texMadera, texPapel;
     readonly Texture2D[] texSimbolos = new Texture2D[4];
     readonly Dictionary<string, Material> materiales = new Dictionary<string, Material>();
     Mesh mallaAro;
@@ -44,6 +44,18 @@ public partial class Juego
             float c = 0.34f + n * 0.4f - Mathf.Max(0, mancha - 0.5f) * 0.8f;
             if (junta) c *= 0.55f;
             return new Color(c, c * 0.98f, c * 0.95f, 1);
+        });
+        texAzulejo = Pintar(256, (u, v) =>
+        {
+            float c = 0.62f + Ruido(u * 30, v * 30, 2) * 0.16f;
+            float mugre = Mathf.SmoothStep(0.42f, 0.7f, Ruido(u * 5 + 21, v * 4 + 13, 4));
+            var color = Color.Lerp(new Color(c * 0.92f, c, c * 0.9f), new Color(0.24f, 0.17f, 0.08f), mugre);
+            if (Mathf.Repeat(u * 6, 1) < 0.05f || Mathf.Repeat(v * 4, 1) < 0.05f) color *= 0.38f;
+            // chorreados de oxido
+            float chorro = Ruido(u * 24, v * 1.5f, 3);
+            if (chorro > 0.62f) color = Color.Lerp(color, new Color(0.3f, 0.12f, 0.05f), (chorro - 0.62f) * 3);
+            color.a = 1;
+            return color;
         });
         texSuelo = Pintar(256, (u, v) =>
         {
@@ -248,6 +260,7 @@ public partial class Juego
         s("trapo", 0.9f, (t, r) => r * Mathf.Abs(Seno(3.2f, t)) * 0.7f);
         s("vapor", 1.4f, (t, r) => r * Mathf.Exp(-t * 2.2f) * 0.8f);
         s("puerta", 1.8f, (t, r) => (r * 0.7f + Seno(62, t) + Seno(93, t) * 0.5f) * Mathf.Min(1, t * 6) * Mathf.Min(1, (1.8f - t) * 3) * 0.35f);
+        s("latido", 0.45f, (t, r) => (Seno(55, t) * Mathf.Exp(-t * 18) + (t > 0.2f ? Seno(48, t) * Mathf.Exp(-(t - 0.2f) * 18) : 0)) * 0.9f);
         s("paso", 0.11f, (t, r) => r * Mathf.Exp(-t * 45) * 0.7f);
         // Zumbido de fondo sin saltos (periodos enteros en 8 s)
         fondo.clip = Onda("ambiente", 8, (t, r) =>
