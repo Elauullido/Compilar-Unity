@@ -166,7 +166,7 @@ public partial class Juego
             case Clase.Mugre:
             {
                 Pizarra(c, out _);
-                Letrero(c, new Vector3(-1.55f, 1.98f, fz - 0.06f), 0, "CODIGO CELDA " + (a.dato + 1), 0.11f, new Color(0.25f, 0.05f, 0.03f), true);
+                Letrero(c, new Vector3(-1.55f, 1.98f, fz - 0.06f), 0, "CÓDIGO CELDA " + (a.dato + 1), 0.11f, new Color(0.25f, 0.05f, 0.03f), true);
                 v.texto = Letrero(c, new Vector3(-1.55f, 1.6f, fz - 0.06f), 0, a.solucion, 0.33f, new Color(0.08f, 0.06f, 0.05f), true);
                 v.mugre = Grupo(c, new Vector3(-1.55f, 1.6f, fz - 0.09f), "mugre");
                 var barro = Mat(new Color(0.16f, 0.12f, 0.07f), texSuelo, 1, 1, 0.3f);
@@ -219,7 +219,7 @@ public partial class Juego
                 Tocable(p, "dev", a.id, 0, new Vector3(0.5f, 0.5f, 0.3f));
                 v.rueda = Grupo(c, new Vector3(1.0f, 1.25f, az + 0.27f), "rueda");
                 v.pantalla = Pieza(c, PrimitiveType.Sphere, new Vector3(1.0f, 1.75f, az + 0.12f), Vector3.one * 0.09f, rojoApagado).GetComponent<Renderer>();
-                v.texto = Letrero(c, new Vector3(1.0f, 2.02f, az + 0.14f), 180, "SIN PRESION", 0.11f, claro, true);
+                v.texto = Letrero(c, new Vector3(1.0f, 2.02f, az + 0.14f), 180, "SIN PRESIÓN", 0.11f, claro, true);
                 break;
             }
             case Clase.Boton:
@@ -228,7 +228,7 @@ public partial class Juego
                 Tocable(p, "boton", a.id, 0, new Vector3(0.42f, 0.42f, 0.34f));
                 var b = Pieza(c, PrimitiveType.Cylinder, new Vector3(-0.35f, 1.25f, az + 0.1f), new Vector3(0.22f, 0.05f, 0.22f), Brillante(new Color(0.8f, 0.06f, 0.04f), 0.7f));
                 b.localRotation = Quaternion.Euler(90, 0, 0);
-                Letrero(c, new Vector3(-0.35f, 1.62f, az), 180, "PRESION\nCELDA " + (a.dato + 1), 0.1f, claro, true);
+                Letrero(c, new Vector3(-0.35f, 1.62f, az), 180, "PRESIÓN\nCELDA " + (a.dato + 1), 0.1f, claro, true);
                 break;
             }
             case Clase.Palancas:
@@ -450,7 +450,7 @@ public partial class Juego
             var v = vistas[a.id];
             bool presion = a.reloj > 0 && !a.listo;
             v.pantalla.sharedMaterial = a.listo ? verdeVivo : presion ? ambarVivo : rojoApagado;
-            v.texto.text = a.listo ? "CERRADA" : presion ? "PRESION " + Mathf.CeilToInt(a.reloj) : "SIN PRESION";
+            v.texto.text = a.listo ? "CERRADA" : presion ? "PRESIÓN " + Mathf.CeilToInt(a.reloj) : "SIN PRESIÓN";
         }
     }
 }

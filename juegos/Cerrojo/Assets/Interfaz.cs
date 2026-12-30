@@ -18,7 +18,7 @@ public partial class Juego
 
     Rect BotonUsar => new Rect(W - 170, H - 250, 140, 110);
     Rect BotonSoltar => new Rect(W - 170, H - 130, 140, 70);
-    Rect BotonCelda => new Rect(W - 320, H - 130, 140, 70);
+    Rect BotonCelda => new Rect(W - 320, H - 210, 140, 70);
     Rect BotonChat => new Rect(W - 160, 100, 130, 56);
     Rect BotonMenu => new Rect(W - 160, 30, 130, 56);
     Rect Hueco(int k) => new Rect(W / 2 - Sala.MaxMano * 45 + k * 90, H - 94, 84, 70);
@@ -228,13 +228,13 @@ public partial class Juego
         for (int i = 0; i < mensajes.Count; i++)
             if (Time.time - mensajes[i].t < 9) GUI.Label(new Rect(36, 150 + i * 30, 600, 30), mensajes[i].s, new GUIStyle(eTexto) { alignment = TextAnchor.MiddleLeft });
 
-        if (tTitulo > 0)
+        if (tTitulo > 0 && !pausa && !teclado && !chat)
         {
             var e = new GUIStyle(eSub) { fontSize = 58 };
             e.normal.textColor = new Color(0.9f, 0.86f, 0.78f, Mathf.Clamp01(tTitulo));
             Texto(170, Sala.Titulos[sala.nivel], e, 80);
         }
-        if (sala.abierta) Texto(250, "PUERTAS ABIERTAS\nEntren todos para seguir", eSub, 100);
+        if (sala.abierta && !pausa) Texto(150, "PUERTAS ABIERTAS\nEntren todos para seguir", eSub, 100);
 
         // Mira y ayuda
         bool libre = !pausa && !teclado && !chat;

@@ -666,6 +666,7 @@ public partial class Juego : MonoBehaviour
             {
                 mano = Grupo(cam.transform, new Vector3(0.3f, -0.27f, 0.55f), "mano");
                 Modelo(mano, s.tipo, s.dato);
+                mano.localScale = Vector3.one * 0.65f;
                 mano.localRotation = Quaternion.Euler(s.tipo == Tipo.Volante ? -50 : -18, -30, 0);
                 foreach (var r in mano.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }

@@ -31,11 +31,11 @@ public class Sala
     public static readonly string[] Titulos = { "LAS LLAVES", "LA MUGRE", "LOS FUSIBLES", "LA CALDERA", "LAS PALANCAS", "LA BALANZA" };
     public static readonly string[] Pistas = {
         "Cada puerta tiene un color. Tu llave la tiene otro.",
-        "El codigo de tu vecino esta bajo la mugre de tu pared. Hay un solo trapo.",
+        "El código de tu vecino está bajo la mugre de tu pared. Hay un solo trapo.",
         "Vidrio + alambre = fusible. Solo hay un banco de trabajo.",
-        "Un solo volante. Tu valvula gira cuando tu vecino pulsa su boton.",
-        "A tu pared le falta una manija. El orden de tu vecino esta en tu pizarra.",
-        "Cada balanza pide un peso exacto. Las pesas estan repartidas." };
+        "Un solo volante. Tu válvula gira cuando tu vecino pulsa su botón.",
+        "A tu pared le falta una manija. El orden de tu vecino está en tu pizarra.",
+        "Cada balanza pide un peso exacto. Las pesas están repartidas." };
     public static readonly string[] Colores = { "roja", "azul", "amarilla", "verde" };
 
     public int nivel, celdas, semilla;
