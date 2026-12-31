@@ -1,0 +1,90 @@
+name: Compilar Corta y Pega
+on:
+  push:
+    branches: [corta-y-pega]
+    paths: ["juegos/CortaYPega/**", ".github/workflows/cortaypega.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cortaypega
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1
+      matrix:
+        plataforma: [StandaloneLinux64, StandaloneWindows64]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Liberar espacio
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+      - uses: game-ci/unity-builder@v6
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: juegos/CortaYPega
+          targetPlatform: ${{ matrix.plataforma }}
+          buildName: CortaYPega
+          versioning: None
+          allowDirtyBuild: true
+          buildMethod: BuildScript.Build
+
+      - name: Prueba automática con capturas
+        if: ${{ matrix.plataforma == 'StandaloneLinux64' }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
+          APP=juegos/CortaYPega/Build
+          sudo chmod +x "$APP/CortaYPega"
+          sudo chown -R "$USER" "$APP"
+          mkdir -p capturas
+          jugar() { t=$1; shift; timeout $t xvfb-run -a -s "-screen 0 1280x720x24" "$APP/CortaYPega" -prueba "$PWD/capturas" "$@" -screen-width 1280 -screen-height 720 -screen-fullscreen 0; }
+          jugar 1500 -logFile "$PWD/capturas/solo.log" || true
+          jugar 400 -crear -logFile "$PWD/capturas/anfitrion.log" &
+          for i in $(seq 1 90); do [ -s capturas/codigo.txt ] && break; sleep 1; done
+          jugar 380 -unirse "$(cat capturas/codigo.txt)" -logFile "$PWD/capturas/invitado.log" || true
+          wait || true
+          for f in solo anfitrion invitado; do echo "== $f"; grep -E -A8 "PRUEBA|Exception|^VIDEO" capturas/$f.log | grep -E "PRUEBA|Exception|^VIDEO|^ +at |\(at " | head -150; done > capturas/resumen.txt || true
+          cat capturas/resumen.txt
+          rm -f capturas/*.log capturas/codigo.txt
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          mv capturas /tmp/capturas
+          git checkout --orphan capturas-cortaypega
+          git rm -rfq --cached .
+          cp /tmp/capturas/* .
+          git add ./*.png resumen.txt
+          git add muestra.avi || true
+          git commit -qm "Capturas de prueba"
+          git push -f origin capturas-cortaypega
+
+      - name: Empaquetar
+        if: ${{ matrix.plataforma != 'StandaloneLinux64' }}
+        run: |
+          mkdir -p salida
+          (cd juegos/CortaYPega/Build && zip -qr "$GITHUB_WORKSPACE/salida/CortaYPega-Windows.zip" . -x '*DoNotShip*')
+      - uses: actions/upload-artifact@v4
+        if: ${{ matrix.plataforma != 'StandaloneLinux64' }}
+        with:
+          name: ${{ matrix.plataforma }}
+          path: salida
+
+  publicar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: salida
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view cortaypega-v1 >/dev/null 2>&1 || gh release create cortaypega-v1 --target "$GITHUB_SHA" --latest=false \
+            --title "Corta y Pega" --notes "Windows: descargar CortaYPega-Windows.zip, descomprimir y abrir CortaYPega.exe. De 2 a 8 jugadores con codigo de sala, o por turnos en un PC."
+          gh release upload cortaypega-v1 salida/CortaYPega-Windows.zip --clobber
