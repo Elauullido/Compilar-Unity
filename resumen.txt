@@ -1,0 +1,53 @@
+== solo
+PRUEBA foto 01-menu pantalla=Menu
+PRUEBA foto 02-personaje pantalla=Personaje
+PRUEBA foto 03-sala pantalla=Lobby
+PRUEBA foto 04-turno pantalla=Turno
+PRUEBA foto 05-frase pantalla=Frase
+PRUEBA foto 06-grabar pantalla=Grabar
+PRUEBA foto 07-lugar-0-Plaza pantalla=Grabar
+PRUEBA foto 07-lugar-1-Pueblo pantalla=Grabar
+PRUEBA foto 07-lugar-2-Feria pantalla=Grabar
+PRUEBA foto 07-lugar-3-Playa pantalla=Grabar
+PRUEBA foto 07-lugar-4-Bosque pantalla=Grabar
+PRUEBA foto 07-lugar-5-Escenario pantalla=Grabar
+PRUEBA foto 07-lugar-6-Castillo pantalla=Grabar
+PRUEBA foto 07-lugar-7-Cancha pantalla=Grabar
+PRUEBA foto 08-personajes-cerca pantalla=Grabar
+PRUEBA foto 09-dron pantalla=Grabar
+PRUEBA foto 09b-primera pantalla=Grabar
+PRUEBA foto 09c-encuadre pantalla=Grabar
+PRUEBA foto 09d-miniatura pantalla=Grabar
+PRUEBA foto 09e-grabando pantalla=Grabar
+PRUEBA foto 09f-grabando-limpio pantalla=Grabar
+PRUEBA foto 10-noche pantalla=Grabar
+PRUEBA foto 11-grabado pantalla=Grabar
+PRUEBA foto 12-editor pantalla=Editar
+PRUEBA foto 13-editor-jugadores pantalla=Editar
+PRUEBA foto 14-editor-escena pantalla=Editar
+PRUEBA foto 14b-pieza pantalla=Editar
+PRUEBA corte sonidos=4
+PRUEBA foto 14c-sonido pantalla=Editar
+PRUEBA foto 14d-recortar pantalla=Editar
+PRUEBA foto 15-funcion pantalla=Funcion
+PRUEBA foto 16-votar pantalla=Funcion
+PRUEBA foto 17-revelado pantalla=Revelado
+VIDEO /home/runner/Videos/CortaYPega/corta-y-pega-20261231-212930.avi 14897924
+PRUEBA video exportado=True
+PRUEBA foto 18-final pantalla=Final
+PRUEBA foto 19-historial pantalla=Historial
+PRUEBA fin solo
+== anfitrion
+PRUEBA red frase
+PRUEBA red editar material=4 propios=0
+PRUEBA foto red-Ana-editor pantalla=Editar
+PRUEBA foto red-Ana-revelado0 pantalla=Revelado
+PRUEBA foto red-Ana-revelado1 pantalla=Revelado
+PRUEBA red fin Ana Ana=80,Beto=180
+== invitado
+PRUEBA red frase
+PRUEBA red editar material=4 propios=0
+PRUEBA foto red-Beto-editor pantalla=Editar
+PRUEBA foto red-Beto-revelado0 pantalla=Revelado
+PRUEBA foto red-Beto-revelado1 pantalla=Revelado
+PRUEBA red fin Beto Ana=80,Beto=180
