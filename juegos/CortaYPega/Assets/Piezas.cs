@@ -314,7 +314,7 @@ public partial class Juego
     }
 
     // ---------- sonido: tono y volumen dibujado ----------
-    static bool Plana(Sonido s) => !s.lejos && s.curva.All(v => v > .99f);
+    static bool Plana(Sonido s) => !s.lejos && s.desde <= 0 && s.hasta <= 0 && s.curva.All(v => v > .99f);
 
     static float Curva(List<float> c, float f)
     {
@@ -331,7 +331,7 @@ public partial class Juego
     {
         Recurso r = null;
         if (s.sfx < 0 && !recursos.TryGetValue(s.rec, out r)) return null;
-        var sb = new StringBuilder(s.sfx >= 0 ? "s" + s.sfx : "r" + s.rec).Append(s.lejos ? "L" : "");
+        var sb = new StringBuilder(s.sfx >= 0 ? "s" + s.sfx : "r" + s.rec).Append(s.lejos ? "L" : "").Append(':').Append(s.desde.ToString("0.00")).Append('-').Append(s.hasta.ToString("0.00"));
         foreach (var v in s.curva) sb.Append(',').Append(v.ToString("0.00"));
         AudioClip c;
         if (procesados.TryGetValue(sb.ToString(), out c)) return c;
@@ -353,6 +353,9 @@ public partial class Juego
             if (e == null) return null;
             d = new float[e.samples]; e.GetData(d, 0); hz = e.frequency;
         }
+        // solo la parte elegida
+        int a = Mathf.Clamp((int)(s.desde * hz), 0, d.Length - 1), b = s.hasta > 0 ? Mathf.Clamp((int)(s.hasta * hz), a + 1, d.Length) : d.Length;
+        if (a > 0 || b < d.Length) { var parte = new float[b - a]; Array.Copy(d, a, parte, 0, b - a); d = parte; }
         float suave = 0;
         for (int i = 0; i < d.Length; i++)
         {
@@ -370,10 +373,77 @@ public partial class Juego
 
     static List<float> Forma24(Func<float, float> f) => Enumerable.Range(0, Barras).Select(i => f(i / (float)(Barras - 1))).ToList();
 
+    float LargoFuente(Sonido s)
+    {
+        Recurso r;
+        return s.sfx >= 0 ? DurEfecto[s.sfx] : recursos.TryGetValue(s.rec, out r) ? r.dur : 1;
+    }
+    float LargoSonido(Sonido s) => Mathf.Max(.05f, (s.hasta > 0 ? s.hasta : LargoFuente(s)) - s.desde);
+
+    int puntaRecorte = -1;
+
+    // barra con dos puntas: desde donde y hasta donde suena
+    void RecorteDeSonido(ref float y, Sonido s)
+    {
+        float total = Mathf.Max(.1f, LargoFuente(s)), de = s.desde, a = s.hasta > 0 ? s.hasta : total;
+        Escribir(new Rect(910, y, 220, 20), "Recortar (mueve las puntas)", 14, Morado, TextAnchor.MiddleLeft, true);
+        Escribir(new Rect(1120, y, 130, 20), de.ToString("0.0") + " a " + a.ToString("0.0") + " s", 14, Tinta, TextAnchor.MiddleRight);
+        var g = new Rect(920, y + 24, 320, 16);
+        Plano(g, Gris, 6, 2);
+        float x0 = g.x + g.width * de / total, x1 = g.x + g.width * a / total;
+        Tinte(new Rect(x0, g.y + 2, x1 - x0, g.height - 4), Turquesa);
+        Icono(new Rect(x0 - 10, g.y - 2, 20, 20), tDisco, Tinta); Icono(new Rect(x1 - 10, g.y - 2, 20, 20), tDisco, Rojo);
+        var ev = Event.current;
+        int id = GUIUtility.GetControlID(FocusType.Passive);
+        float m = Mathf.Clamp01((ev.mousePosition.x - g.x) / g.width) * total;
+        if (ev.type == EventType.MouseDown && new Rect(g.x - 10, g.y - 6, g.width + 20, g.height + 12).Contains(ev.mousePosition))
+        {
+            GUIUtility.hotControl = id; puntaRecorte = Mathf.Abs(m - de) <= Mathf.Abs(m - a) ? 0 : 1;
+        }
+        if (GUIUtility.hotControl == id && (ev.type == EventType.MouseDown || ev.type == EventType.MouseDrag))
+        {
+            if (puntaRecorte == 0) s.desde = Mathf.Clamp(m, 0, a - .1f);
+            else s.hasta = m >= total - .02f ? 0 : Mathf.Max(de + .1f, m);
+            PararTodo(); ev.Use();
+        }
+        if (GUIUtility.hotControl == id && ev.rawType == EventType.MouseUp) GUIUtility.hotControl = 0;
+        y += 48;
+    }
+
+    // parte en dos el bloque elegido donde esta el cursor, para poder borrar un pedazo
+    void Cortar()
+    {
+        PararTodo();
+        var (ini, dur) = Tramo(selPista, selI);
+        float lt = cursorT - ini;
+        if (lt < .15f || lt > dur - .15f) { Aviso("Pon la línea roja dentro del bloque, donde quieras cortar."); return; }
+        if (selPista == 0)
+        {
+            var e = proy.escenas[selI];
+            var b = JsonUtility.FromJson<Escena>(JsonUtility.ToJson(e));
+            e.dur = lt; b.dur = dur - lt; b.desde = e.desde + lt * e.vel;
+            proy.escenas.Insert(selI + 1, b);
+        }
+        else
+        {
+            var s = proy.sonidos[selI];
+            var b = JsonUtility.FromJson<Sonido>(JsonUtility.ToJson(s));
+            float corte = s.desde + lt * s.tono, k = lt / dur;
+            if (s.curva.Count == Barras)
+            {
+                var c = s.curva;
+                s.curva = Forma24(f => Curva(c, f * k)); b.curva = Forma24(f => Curva(c, k + f * (1 - k)));
+            }
+            s.hasta = corte; b.desde = corte; b.inicio = cursorT;
+            proy.sonidos.Insert(selI + 1, b);
+        }
+        selI++; refrescar = true;
+    }
+
     void PropiedadesSonido(Sonido s, float fin)
     {
         float y = 76;
-        s.inicio = Fila(ref y, "Empieza en", s.inicio, 0, fin);
+        RecorteDeSonido(ref y, s);
         s.vol = Fila(ref y, "Volumen general", s.vol, 0, 1);
         float tono = Mathf.Log(s.tono, 2);
         float n = Fila(ref y, tono < -.05f ? "Tono: más grave" : tono > .05f ? "Tono: más agudo" : "Tono: normal (grave ← → agudo)", tono, -1, 1, "+0.00;-0.00;0");

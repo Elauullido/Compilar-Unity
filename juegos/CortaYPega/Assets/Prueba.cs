@@ -109,7 +109,7 @@ public partial class Juego
             EditarAlgo();
             if (i == 0) { yield return Foto("12-editor"); pestana = 1; yield return Foto("13-editor-jugadores"); Elegir(0, 0); cursorT = 8.5f; refrescar = true; yield return Foto("14-editor-escena"); pestana = 0;
                 if (proy.piezas.Count > 0) { Elegir(4, 0); cursorT = proy.piezas[0].inicio + .8f; refrescar = true; yield return Foto("14b-pieza"); }
-                Elegir(2, proy.sonidos.Count - 1); yield return Foto("14c-sonido");
+                Elegir(2, proy.sonidos.Count - 1); proy.sonidos[selI].desde = .05f; cursorT = proy.sonidos[selI].inicio + .25f; Cortar(); Debug.Log("PRUEBA corte sonidos=" + proy.sonidos.Count); yield return Foto("14c-sonido");
                 var v = bolsa.Find(r => r.tipo < 2); if (v != null) { EmpezarRecorte(v); trazo.AddRange(new[] { .3f, .2f, .7f, .25f, .6f, .8f, .35f, .75f }); yield return Foto("14d-recortar"); recortando = null; } }
             FinEdicion();
         }

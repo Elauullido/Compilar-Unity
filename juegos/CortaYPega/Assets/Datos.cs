@@ -20,7 +20,7 @@ public partial class Juego
     // tipo: 0 material grabado, 1 personaje en el mapa, 2 personaje con fondo de color, 3 lienzo liso
     [Serializable] public class Escena { public int tipo, anim, lugar, color, zoom, filtro; public string rec = "", quien = ""; public float desde, dur = 3, vel = 1; }
     [Serializable] public class Capa { public string quien = ""; public int anim; public float inicio, dur = 3, x = .5f, y = 0, escala = 1; }
-    [Serializable] public class Sonido { public string rec = ""; public int sfx = -1; public float inicio, vol = 1, tono = 1; public bool lejos; public List<float> curva = new List<float>(); }
+    [Serializable] public class Sonido { public string rec = ""; public int sfx = -1; public float inicio, vol = 1, tono = 1; public bool lejos; public float desde, hasta; public List<float> curva = new List<float>(); }
     [Serializable] public class Letrero { public string texto = ""; public float inicio, dur = 3, y = .84f, tam = 1; public int color; }
     // fotograma clave: posicion del centro (0..1), tamano, giro y opacidad
     [Serializable] public class Clave { public float t, x = .5f, y = .5f, s = 1, g, a = 1; }

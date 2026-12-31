@@ -59,9 +59,7 @@ public partial class Juego
         if (pista == 3) return (proy.textos[i].inicio, proy.textos[i].dur);
         if (pista == 4) return (proy.piezas[i].inicio, proy.piezas[i].dur);
         var s = proy.sonidos[i];
-        Recurso r;
-        float d = s.sfx >= 0 ? DurEfecto[s.sfx] : recursos.TryGetValue(s.rec, out r) ? r.dur : 1;
-        return (s.inicio, d / s.tono);
+        return (s.inicio, LargoSonido(s) / s.tono);
     }
 
     string Nombre(int pista, int i)
@@ -237,7 +235,7 @@ public partial class Juego
         Panel(new Rect(896, 70, 368, 352));
         if (selPista < 0 || selI >= Cantidad(selPista))
         {
-            Escribir(new Rect(910, 90, 340, 300), "Toca un bloque de la línea de tiempo para ajustarlo.\n\nArrastra para moverlo y tira de su borde derecho para alargarlo.\n\nEspacio: play · Supr: borrar", 17);
+            Escribir(new Rect(910, 90, 340, 300), "Toca un bloque de la línea de tiempo para ajustarlo.\n\nArrastra para moverlo y tira de su borde derecho para alargarlo.\n\nPara quitar un pedazo de video o audio: pon la línea roja, usa Cortar aquí y borra lo que sobre.\n\nEspacio: play · Supr: borrar", 17);
             return;
         }
         float y = 76, fin = Mathf.Max(1, proy.Largo);
@@ -251,7 +249,10 @@ public partial class Juego
                 int v = e.vel < .9f ? 0 : e.vel > 1.1f ? 2 : 1;
                 v = Opciones(ref y, "Velocidad", new[] { "Cámara lenta", "Normal", "Rápida" }, v);
                 e.vel = v == 0 ? .5f : v == 2 ? 2 : 1;
-                e.dur = Mathf.Min(e.dur, Mathf.Max(.5f, (r.dur - e.desde) / e.vel));
+                float maximo = Mathf.Max(.2f, (r.dur - e.desde) / e.vel);
+                e.dur = Mathf.Min(e.dur, maximo);
+                float hasta = Fila(ref y, "Recorte: termina en", e.desde + e.dur * e.vel, e.desde, r.dur);
+                e.dur = Mathf.Clamp((hasta - e.desde) / e.vel, .2f, maximo);
             }
             else if (e.tipo != 0)
             {
@@ -282,11 +283,12 @@ public partial class Juego
         }
         if (selPista == 0)
         {
-            if (Boton(new Rect(908, 386, 76, 28), "< Antes", Blanco, 13, selI > 0)) Intercambiar(selI - 1);
-            if (Boton(new Rect(990, 386, 92, 28), "Después >", Blanco, 13, selI < proy.escenas.Count - 1)) Intercambiar(selI + 1);
+            if (Boton(new Rect(908, 386, 56, 28), "< Mover", Blanco, 11, selI > 0)) Intercambiar(selI - 1);
+            if (Boton(new Rect(968, 386, 56, 28), "Mover >", Blanco, 11, selI < proy.escenas.Count - 1)) Intercambiar(selI + 1);
         }
-        if (Boton(new Rect(1092, 386, 76, 28), "Duplicar", Amarillo, 13)) Duplicar();
-        if (Boton(new Rect(1176, 386, 76, 28), "Borrar", Rojo, 13)) Borrar();
+        if ((selPista == 0 || selPista == 2) && Boton(new Rect(1030, 386, 80, 28), "Cortar aquí", Turquesa, 12)) Cortar();
+        if (Boton(new Rect(1116, 386, 68, 28), "Duplicar", Amarillo, 12)) Duplicar();
+        if (selPista >= 0 && Boton(new Rect(1190, 386, 62, 28), "Borrar", Rojo, 12)) Borrar();
     }
 
     void Intercambiar(int j)
@@ -332,7 +334,7 @@ public partial class Juego
         {
             PararTodo(); Elegir(filaNueva, nuevoI); arrastre = modo; agarreX = ev.mousePosition.x;
             var (ini, dur) = Tramo(filaNueva, nuevoI); origInicio = ini; origDur = dur;
-            cursorT = Mathf.Clamp(ini + .05f, 0, Mathf.Max(0, proy.Largo - .02f));
+            cursorT = Mathf.Clamp(Mathf.Clamp((ev.mousePosition.x - x0) / pps, ini + .02f, ini + dur - .02f), 0, Mathf.Max(0, proy.Largo - .02f));
             GUIUtility.keyboardControl = 0; ev.Use();
         }
         else if (ev.type == EventType.MouseDown && new Rect(x0, 440, ancho, 260).Contains(ev.mousePosition)) { PararTodo(); arrastre = 3; cursorT = Mathf.Clamp((ev.mousePosition.x - x0) / pps, 0, proy.Largo); refrescar = true; ev.Use(); }
