@@ -24,7 +24,7 @@ public partial class Juego
         try
         {
             Directory.CreateDirectory(Carpeta);
-            var ids = new HashSet<string>(p.escenas.Select(e => e.rec).Concat(p.sonidos.Select(s => s.rec)));
+            var ids = new HashSet<string>(p.escenas.Select(e => e.rec).Concat(p.sonidos.Select(s => s.rec)).Concat(p.piezas.Select(q => q.rec)));
             var g = new Guardado { id = E.partida + "-" + E.ronda + "-" + E.idx, autor = Quien(p.autor).nombre, fecha = DateTime.Now.ToString("yyyy-MM-dd HH:mm"), proyecto = p, jugadores = E.jugadores };
             g.fotos = E.jugadores.Select(j => j.foto == null ? "" : Convert.ToBase64String(j.foto.EncodeToPNG())).ToList();
             g.recursos = recursos.Values.Where(r => ids.Contains(r.id)).ToList();

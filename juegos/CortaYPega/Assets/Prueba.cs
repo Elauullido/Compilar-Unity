@@ -59,6 +59,15 @@ public partial class Juego
         if (a != null) proy.sonidos.Add(new Sonido { rec = a.id, inicio = 1 });
         proy.sonidos.Add(new Sonido { sfx = 4, inicio = 3 });
         proy.textos.Add(new Letrero { texto = "¡La peor fiesta del año!", inicio = 0, dur = 6 });
+        var foto = bolsa.Find(r => r.tipo == 1) ?? bolsa.Find(r => r.tipo == 0);
+        if (foto != null)
+        {
+            cursorT = .5f;
+            AgregarPieza(foto, new List<float> { .3f, .2f, .5f, .1f, .7f, .3f, .65f, .85f, .35f, .85f }, 0, true);
+            var p = proy.piezas[0];
+            for (int k = 1; k < 8; k++) { var c = PonerClave(p, k * .2f); c.x = .15f + k * .1f; c.y = .5f + (k % 2) * .12f; c.g = k * 8; }
+        }
+        proy.sonidos.Add(new Sonido { sfx = 1, inicio = 1, tono = .7f, lejos = true, curva = Forma24(f => 1 - f) });
         cursorT = 1; refrescar = true; Elegir(1, 0);
     }
 
@@ -98,7 +107,10 @@ public partial class Juego
             EmpezarTurno();
             yield return new WaitForSecondsRealtime(.5f);
             EditarAlgo();
-            if (i == 0) { yield return Foto("12-editor"); pestana = 1; yield return Foto("13-editor-jugadores"); Elegir(0, 0); cursorT = 8.5f; refrescar = true; yield return Foto("14-editor-escena"); }
+            if (i == 0) { yield return Foto("12-editor"); pestana = 1; yield return Foto("13-editor-jugadores"); Elegir(0, 0); cursorT = 8.5f; refrescar = true; yield return Foto("14-editor-escena"); pestana = 0;
+                if (proy.piezas.Count > 0) { Elegir(4, 0); cursorT = proy.piezas[0].inicio + .8f; refrescar = true; yield return Foto("14b-pieza"); }
+                Elegir(2, proy.sonidos.Count - 1); yield return Foto("14c-sonido");
+                var v = bolsa.Find(r => r.tipo < 2); if (v != null) { EmpezarRecorte(v); trazo.AddRange(new[] { .3f, .2f, .7f, .25f, .6f, .8f, .35f, .75f }); yield return Foto("14d-recortar"); recortando = null; } }
             FinEdicion();
         }
         yield return new WaitForSecondsRealtime(3);

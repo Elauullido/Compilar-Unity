@@ -47,7 +47,38 @@ public partial class Juego
 
     static void Ocultar(Dictionary<string, Muneco> d) { foreach (var m in d.Values) m.raiz.SetActive(false); }
 
-    void Renderizar(Proyecto p, float t, RenderTexture destino)
+    // dibuja el material grabado (video o foto) en el segundo dado
+    bool Filmar(Recurso r, float seg, RenderTexture rt)
+    {
+        var d = Cuadros(r);
+        int n = r.actores.Count, ancho = 6 + 4 * n, total = d.Length / ancho;
+        if (total == 0) return false;
+        bool vivosAntes = vivosRaiz.gameObject.activeSelf;
+        vivosRaiz.gameObject.SetActive(false);
+        Ocultar(actoresEscena);
+        float pos = r.tipo == 1 ? 0 : Mathf.Clamp(seg * 15, 0, total - 1);
+        int i = (int)pos, sig = Mathf.Min(total - 1, i + 1); float k = pos - i;
+        float L(int c) => Mathf.Lerp(d[i * ancho + c], d[sig * ancho + c], k) / 100f;
+        float tiempo = r.tipo == 1 ? r.dur : seg;
+        for (int a = 0; a < n; a++)
+        {
+            var m = Actor(actoresEscena, escenaRaiz, Quien(r.actores[a]), 0);
+            int b = 6 + a * 4;
+            m.raiz.transform.position = new Vector3(L(b), 0, L(b + 1)); m.raiz.transform.localScale = Vector3.one;
+            m.raiz.transform.rotation = Quaternion.Euler(0, d[i * ancho + b + 2], 0);
+            Posar(m, d[i * ancho + b + 3], tiempo);
+            if (TapaLente(new Vector3(L(0), L(1), L(2)), m.raiz.transform.position)) m.raiz.SetActive(false);
+        }
+        filmadora.targetTexture = rt; filmadora.fieldOfView = 55;
+        filmadora.transform.position = new Vector3(L(0), L(1), L(2)); filmadora.transform.LookAt(new Vector3(L(3), L(4), L(5)));
+        AplicarHora(r.hora); MoverIsla(tiempo); filmadora.Render();
+        Ocultar(actoresEscena);
+        vivosRaiz.gameObject.SetActive(vivosAntes);
+        AplicarHora(E != null ? E.cfg.hora : 0);
+        return true;
+    }
+
+    void Renderizar(Proyecto p, float t, RenderTexture destino, int cebolla = -1)
     {
         bool vivosAntes = vivosRaiz.gameObject.activeSelf;
         vivosRaiz.gameObject.SetActive(false);
@@ -78,32 +109,14 @@ public partial class Juego
             filmadora.transform.position = sp + new Vector3(0, 3.2f, -8.5f); filmadora.transform.LookAt(sp + Vector3.up * 1.6f);
             AplicarHora(hora); MoverIsla(t); filmadora.Render(); hay = true;
         }
+        else if (e != null && e.tipo == 3)
+        {
+            var antes = RenderTexture.active; RenderTexture.active = crudo; GL.Clear(true, true, Colores[e.color % 8]); RenderTexture.active = antes; hay = true;
+        }
         else if (e != null)
         {
             Recurso r;
-            if (recursos.TryGetValue(e.rec, out r) && r.tipo < 2)
-            {
-                var d = Cuadros(r);
-                int n = r.actores.Count, ancho = 6 + 4 * n, total = d.Length / ancho;
-                if (total > 0)
-                {
-                    float pos = r.tipo == 1 ? 0 : Mathf.Clamp((e.desde + lt * e.vel) * 15, 0, total - 1);
-                    int i = (int)pos, sig = Mathf.Min(total - 1, i + 1); float k = pos - i;
-                    float L(int c) => Mathf.Lerp(d[i * ancho + c], d[sig * ancho + c], k) / 100f;
-                    float tiempo = r.tipo == 1 ? r.dur : e.desde + lt * e.vel;
-                    for (int a = 0; a < n; a++)
-                    {
-                        var m = Actor(actoresEscena, escenaRaiz, Quien(r.actores[a]), 0);
-                        int b = 6 + a * 4;
-                        m.raiz.transform.position = new Vector3(L(b), 0, L(b + 1)); m.raiz.transform.localScale = Vector3.one;
-                        m.raiz.transform.rotation = Quaternion.Euler(0, d[i * ancho + b + 2], 0);
-                        Posar(m, d[i * ancho + b + 3], tiempo);
-                        if (TapaLente(new Vector3(L(0), L(1), L(2)), m.raiz.transform.position)) m.raiz.SetActive(false);
-                    }
-                    filmadora.transform.position = new Vector3(L(0), L(1), L(2)); filmadora.transform.LookAt(new Vector3(L(3), L(4), L(5)));
-                    AplicarHora(r.hora); MoverIsla(tiempo); filmadora.Render(); hay = true;
-                }
-            }
+            if (recursos.TryGetValue(e.rec, out r) && r.tipo < 2) hay = Filmar(r, e.desde + lt * e.vel, crudo);
         }
         Ocultar(actoresEscena); Ocultar(actoresEstudio);
         if (!hay) { var antes = RenderTexture.active; RenderTexture.active = crudo; GL.Clear(true, true, new Color(.08f, .04f, .1f)); RenderTexture.active = antes; }
@@ -118,6 +131,9 @@ public partial class Juego
         }
         matFiltro.SetFloat("_Modo", filtro); matFiltro.SetFloat("_Zoom", zoom); matFiltro.SetFloat("_Mover", mover);
         Graphics.Blit(crudo, destino, matFiltro);
+
+        DibujarPiezas(p, t, destino, cebolla);
+        filmadora.targetTexture = crudo;
 
         // personajes encima del video
         estudio.targetTexture = destino; estudio.clearFlags = CameraClearFlags.Depth;
@@ -192,7 +208,8 @@ public partial class Juego
         foreach (var s in p.sonidos)
         {
             Recurso r;
-            if (s.sfx >= 0) pistas.Add((s.inicio, efectos[s.sfx % efectos.Length], s.vol, s.tono, s));
+            if (!Plana(s)) { var c = Procesado(s); if (c != null) pistas.Add((s.inicio, c, s.vol, s.tono, s)); }
+            else if (s.sfx >= 0) pistas.Add((s.inicio, efectos[s.sfx % efectos.Length], s.vol, s.tono, s));
             else if (recursos.TryGetValue(s.rec, out r))
             {
                 if (r.toques.Count > 0) foreach (var q in r.toques) pistas.Add((s.inicio + q.t / s.tono, efectos[q.s % efectos.Length], s.vol, s.tono, s));

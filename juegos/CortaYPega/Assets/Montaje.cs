@@ -13,8 +13,10 @@ public partial class Juego
     int animEdit = 4, lugarEdit;
     float cursorT, agarreX, origInicio, origDur, pps = 30;
     bool refrescar;
-    static readonly string[] Pistas = { "Escenas", "Personajes", "Sonido", "Texto" };
-    static readonly Color[] ColorPista = { Forma.Hex(0x4f7cff), Forma.Hex(0x1fc8b4), Forma.Hex(0xffc93c), Forma.Hex(0xff7ac8) };
+    static readonly string[] Pistas = { "Escenas", "Personajes", "Sonido", "Texto", "Recortes" };
+    static readonly int[] OrdenPistas = { 0, 4, 1, 2, 3 };
+    int alTocar; // que hace tocar una miniatura: escena, recortar o imagen suelta
+    static readonly Color[] ColorPista = { Forma.Hex(0x4f7cff), Forma.Hex(0x1fc8b4), Forma.Hex(0xffc93c), Forma.Hex(0xff7ac8), Forma.Hex(0xb68cff) };
     const float Maximo = 90;
 
     void EmpezarEdicion()
@@ -26,7 +28,7 @@ public partial class Juego
         foreach (var id in tarea.recursos) { Recurso r; if (recursos.TryGetValue(id, out r)) bolsa.Add(r); }
         bolsa.Sort((a, b) => a.tipo - b.tipo);
         reparto = E.jugadores;
-        selPista = -1; pestana = 0; paginaBolsa = 0; cursorT = 0; arrastre = 0;
+        selPista = -1; recortando = null; piezaArrastrada = -1; alTocar = 0; pestana = 0; paginaBolsa = 0; cursorT = 0; arrastre = 0;
         quienEdit = Turno.id; refrescar = true;
         foreach (var r in bolsa)
         {
@@ -48,13 +50,14 @@ public partial class Juego
         Entregar(Turno.id, "", null, proy);
     }
 
-    int Cantidad(int pista) => pista == 0 ? proy.escenas.Count : pista == 1 ? proy.capas.Count : pista == 2 ? proy.sonidos.Count : proy.textos.Count;
+    int Cantidad(int pista) => pista == 0 ? proy.escenas.Count : pista == 1 ? proy.capas.Count : pista == 2 ? proy.sonidos.Count : pista == 4 ? proy.piezas.Count : proy.textos.Count;
 
     (float, float) Tramo(int pista, int i)
     {
         if (pista == 0) { float a = 0; for (int k = 0; k < i; k++) a += proy.escenas[k].dur; return (a, proy.escenas[i].dur); }
         if (pista == 1) return (proy.capas[i].inicio, proy.capas[i].dur);
         if (pista == 3) return (proy.textos[i].inicio, proy.textos[i].dur);
+        if (pista == 4) return (proy.piezas[i].inicio, proy.piezas[i].dur);
         var s = proy.sonidos[i];
         Recurso r;
         float d = s.sfx >= 0 ? DurEfecto[s.sfx] : recursos.TryGetValue(s.rec, out r) ? r.dur : 1;
@@ -65,8 +68,10 @@ public partial class Juego
     {
         if (pista == 1) return Quien(proy.capas[i].quien).nombre + " · " + Animaciones[proy.capas[i].anim];
         if (pista == 3) return proy.textos[i].texto;
+        if (pista == 4) return proy.piezas[i].puntos.Count < 6 ? "Imagen" : "Recorte";
         if (pista == 2) return proy.sonidos[i].sfx >= 0 ? Efectos[proy.sonidos[i].sfx] : "Audio " + (bolsa.FindAll(r => r.tipo == 2).FindIndex(r => r.id == proy.sonidos[i].rec) + 1);
         var e = proy.escenas[i];
+        if (e.tipo == 3) return "Lienzo";
         if (e.tipo != 0) return Quien(e.quien).nombre + " · " + Animaciones[e.anim];
         var x = bolsa.Find(r => r.id == e.rec);
         return x != null && x.tipo == 1 ? "Foto" : "Video";
@@ -87,7 +92,7 @@ public partial class Juego
     {
         if (selPista < 0 || selI >= Cantidad(selPista)) return;
         PararTodo();
-        if (selPista == 0) proy.escenas.RemoveAt(selI); else if (selPista == 1) proy.capas.RemoveAt(selI); else if (selPista == 2) proy.sonidos.RemoveAt(selI); else proy.textos.RemoveAt(selI);
+        if (selPista == 0) proy.escenas.RemoveAt(selI); else if (selPista == 1) proy.capas.RemoveAt(selI); else if (selPista == 2) proy.sonidos.RemoveAt(selI); else if (selPista == 4) proy.piezas.RemoveAt(selI); else proy.textos.RemoveAt(selI);
         selPista = -1; cursorT = Mathf.Min(cursorT, proy.Largo); refrescar = true;
     }
 
@@ -96,6 +101,7 @@ public partial class Juego
         if (selPista == 0) AgregarEscena(JsonUtility.FromJson<Escena>(JsonUtility.ToJson(proy.escenas[selI])));
         else if (selPista == 1) { proy.capas.Add(JsonUtility.FromJson<Capa>(JsonUtility.ToJson(proy.capas[selI]))); Elegir(1, proy.capas.Count - 1); }
         else if (selPista == 2) { var s = JsonUtility.FromJson<Sonido>(JsonUtility.ToJson(proy.sonidos[selI])); s.inicio = DondeAgregar(); proy.sonidos.Add(s); Elegir(2, proy.sonidos.Count - 1); }
+        else if (selPista == 4) { proy.piezas.Add(JsonUtility.FromJson<Pieza>(JsonUtility.ToJson(proy.piezas[selI]))); Elegir(4, proy.piezas.Count - 1); }
         else { proy.textos.Add(JsonUtility.FromJson<Letrero>(JsonUtility.ToJson(proy.textos[selI]))); Elegir(3, proy.textos.Count - 1); }
     }
 
@@ -128,6 +134,7 @@ public partial class Juego
     {
         FondoTeatro();
         var ev = Event.current;
+        if (recortando != null) { PantallaRecorte(); return; }
         if (ev.type == EventType.KeyDown && GUIUtility.keyboardControl == 0)
         {
             if (ev.keyCode == KeyCode.Space) { DarPlay(); ev.Use(); }
@@ -144,6 +151,8 @@ public partial class Juego
         // vista previa
         var vr = new Rect(352, 72, 528, 297);
         VisorCon(vr);
+        ArrastrarPieza(vr);
+        if (recortando != null) return;
         if (repAndando) cursorT = repT;
         if (Boton(new Rect(352, 388, 96, 34), repAndando ? "Pausa" : "Play", Turquesa, 18)) DarPlay();
         float largo = Mathf.Max(.1f, proy.Largo);
@@ -152,7 +161,7 @@ public partial class Juego
         Escribir(new Rect(774, 388, 110, 34), cursorT.ToString("0.0") + " / " + proy.Largo.ToString("0.0") + " s", 15, Blanco, TextAnchor.MiddleRight, true);
         Propiedades();
         LineaDeTiempo();
-        if (refrescar && !repAndando && ev.type == EventType.Repaint) { Renderizar(proy, Mathf.Min(cursorT, largo - .01f), visor); refrescar = false; }
+        if (refrescar && !repAndando && ev.type == EventType.Repaint) { Renderizar(proy, Mathf.Min(cursorT, largo - .01f), visor, selPista == 4 ? selI : -1); refrescar = false; }
     }
 
     void PanelMaterial()
@@ -164,25 +173,32 @@ public partial class Juego
         {
             var visuales = bolsa.Where(r => r.tipo < 2).ToList(); var audios = bolsa.Where(r => r.tipo == 2).ToList();
             if (bolsa.Count == 0) Escribir(new Rect(32, 150, 290, 100), "No te tocó material. Usa Jugadores y Sonidos para armar tu video.", 16);
+            string[] usos = { "Escena", "Recortar", "Animar" };
+            for (int i = 0; i < 3; i++) if (Boton(new Rect(26 + i * 101, 112, 96, 26), usos[i], alTocar == i ? Turquesa : Blanco, 13)) alTocar = i;
             int paginas = Mathf.Max(1, (visuales.Count + 5) / 6);
             paginaBolsa = Mathf.Min(paginaBolsa, paginas - 1);
             for (int k = 0; k < 6 && paginaBolsa * 6 + k < visuales.Count; k++)
             {
                 var x = visuales[paginaBolsa * 6 + k];
-                var r = new Rect(26 + (k % 2) * 152, 114 + (k / 2) * 78, 146, 74);
+                var r = new Rect(26 + (k % 2) * 152, 142 + (k / 2) * 70, 146, 66);
                 bool pulsa = Boton(r, "", Blanco, 10);
-                if (miniaturas.ContainsKey(x.id)) GUI.DrawTexture(new Rect(r.x + 12, r.y + 4, 122, 66), miniaturas[x.id]);
-                Plano(new Rect(r.x + 4, r.y + 48, 62, 22), Tinta, 8);
-                Escribir(new Rect(r.x + 4, r.y + 48, 62, 22), x.tipo == 1 ? "Foto" : x.dur.ToString("0.0") + " s", 12, Blanco, TextAnchor.MiddleCenter, true);
-                if (pulsa) AgregarEscena(new Escena { rec = x.id, dur = x.tipo == 1 ? 3 : x.dur });
+                if (miniaturas.ContainsKey(x.id)) GUI.DrawTexture(new Rect(r.x + 18, r.y + 3, 110, 60), miniaturas[x.id]);
+                Plano(new Rect(r.x + 4, r.y + 41, 62, 21), Tinta, 8);
+                Escribir(new Rect(r.x + 4, r.y + 41, 62, 21), x.tipo == 1 ? "Foto" : x.dur.ToString("0.0") + " s", 12, Blanco, TextAnchor.MiddleCenter, true);
+                if (pulsa)
+                {
+                    if (alTocar == 0) AgregarEscena(new Escena { rec = x.id, dur = x.tipo == 1 ? 3 : x.dur });
+                    else if (alTocar == 1) EmpezarRecorte(x);
+                    else AgregarPieza(x, new List<float>(), 0, false);
+                }
             }
-            if (paginas > 1 && Boton(new Rect(26, 352, 146, 24), "Más (" + (paginaBolsa + 1) + "/" + paginas + ")", Amarillo, 13)) paginaBolsa = (paginaBolsa + 1) % paginas;
+            if (Boton(new Rect(178, 354, 146, 24), "+ Lienzo liso", Turquesa, 13)) AgregarEscena(new Escena { tipo = 3, color = UnityEngine.Random.Range(0, 8), dur = 4 });
+            if (paginas > 1 && Boton(new Rect(26, 354, 146, 24), "Más (" + (paginaBolsa + 1) + "/" + paginas + ")", Amarillo, 13)) paginaBolsa = (paginaBolsa + 1) % paginas;
             for (int k = 0; k < audios.Count && k < 6; k++)
             {
                 var x = audios[k];
-                float bx = 26 + (k % 3) * 101, by = 382 + (k / 3) * 0;
-                if (k >= 3) { bx = 178 + (k - 3) * 50; by = 352; }
-                if (Boton(new Rect(bx, by, k >= 3 ? 46 : 95, k >= 3 ? 24 : 30), k >= 3 ? "A" + (k + 1) : "+ Audio " + (k + 1), Amarillo, 13))
+                float aw = 298f / Mathf.Min(6, audios.Count);
+                if (Boton(new Rect(26 + k * aw, 382, aw - 4, 30), (audios.Count <= 3 ? "+ Audio " : "A") + (k + 1), Amarillo, 13))
                 { proy.sonidos.Add(new Sonido { rec = x.id, inicio = DondeAgregar() }); Elegir(2, proy.sonidos.Count - 1); if (x.toques.Count == 0) Sonar(Voz(x)); }
             }
         }
@@ -254,15 +270,8 @@ public partial class Juego
             c.y = Fila(ref y, "Altura", c.y, -.5f, .8f, "0.00");
             c.escala = Fila(ref y, "Tamaño", c.escala, .3f, 2.2f, "0.00");
         }
-        else if (selPista == 2)
-        {
-            var s = proy.sonidos[selI];
-            s.inicio = Fila(ref y, "Empieza en", s.inicio, 0, fin);
-            s.vol = Fila(ref y, "Volumen", s.vol, 0, 1);
-            int v = s.tono < .9f ? 0 : s.tono > 1.2f ? 2 : 1;
-            v = Opciones(ref y, "Voz", new[] { "Grave (monstruo)", "Normal", "Aguda (ardilla)" }, v);
-            s.tono = v == 0 ? .72f : v == 2 ? 1.5f : 1;
-        }
+        else if (selPista == 2) PropiedadesSonido(proy.sonidos[selI], fin);
+        else if (selPista == 4) PropiedadesPieza(proy.piezas[selI]);
         else
         {
             var t = proy.textos[selI];
@@ -298,23 +307,24 @@ public partial class Juego
             Escribir(new Rect(x0 + s * pps - 20, 442, 40, 18), s + "s", 12, Morado);
         }
         int filaNueva = -1, nuevoI = -1, modo = 0;
-        for (int pista = 0; pista < 4; pista++)
+        for (int fila = 0; fila < 5; fila++)
         {
-            float y = 464 + pista * 58;
-            Plano(new Rect(24, y, 98, 50), ColorPista[pista], 10, 3);
-            Escribir(new Rect(24, y, 98, 50), Pistas[pista], 14, pista == 0 ? Blanco : Tinta, TextAnchor.MiddleCenter, true);
-            Plano(new Rect(x0, y, ancho, 50), new Color(1, 1, 1, .55f), 8);
+            int pista = OrdenPistas[fila];
+            float y = 462 + fila * 47;
+            Plano(new Rect(24, y, 98, 42), ColorPista[pista], 10, 3);
+            Escribir(new Rect(24, y, 98, 42), Pistas[pista], 14, pista == 0 ? Blanco : Tinta, TextAnchor.MiddleCenter, true);
+            Plano(new Rect(x0, y, ancho, 42), new Color(1, 1, 1, .55f), 8);
             for (int i = 0; i < Cantidad(pista); i++)
             {
                 var (ini, dur) = Tramo(pista, i);
-                var r = new Rect(x0 + ini * pps, y + 2, Mathf.Max(14, Mathf.Min(dur * pps, ancho - ini * pps)), 46);
+                var r = new Rect(x0 + ini * pps, y + 2, Mathf.Max(14, Mathf.Min(dur * pps, ancho - ini * pps)), 38);
                 bool sel = selPista == pista && selI == i;
                 if (sel) Plano(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), Rojo, 12);
                 Plano(r, ColorPista[pista], 9, 3);
                 var x = pista == 0 && proy.escenas[i].tipo == 0 ? proy.escenas[i].rec : "";
-                if (x != "" && miniaturas.ContainsKey(x) && r.width > 50) GUI.DrawTexture(new Rect(r.x + 5, r.y + 5, Mathf.Min(64, r.width - 16), 36), miniaturas[x], ScaleMode.ScaleAndCrop);
+                if (x != "" && miniaturas.ContainsKey(x) && r.width > 50) GUI.DrawTexture(new Rect(r.x + 5, r.y + 5, Mathf.Min(54, r.width - 16), 28), miniaturas[x], ScaleMode.ScaleAndCrop);
                 Escribir(new Rect(r.x + (x != "" && r.width > 120 ? 72 : 7), r.y, Mathf.Max(0, r.width - (x != "" && r.width > 120 ? 84 : 16)), r.height), Nombre(pista, i), 13, pista == 0 ? Blanco : Tinta, TextAnchor.MiddleLeft, true, false);
-                if (pista != 2) Tinte(new Rect(r.xMax - 8, r.y + 12, 3, 22), Tinta);
+                if (pista != 2) Tinte(new Rect(r.xMax - 8, r.y + 9, 3, 20), Tinta);
                 if (ev.type == EventType.MouseDown && ev.button == 0 && r.Contains(ev.mousePosition)) { filaNueva = pista; nuevoI = i; modo = pista != 2 && ev.mousePosition.x > r.xMax - 14 ? 2 : 1; }
             }
         }
@@ -341,12 +351,12 @@ public partial class Juego
                     if (r != null && r.tipo == 0) n = Mathf.Min(n, Mathf.Max(.5f, (r.dur - e.desde) / e.vel));
                     e.dur = Mathf.Min(n, Maximo - (proy.Largo - e.dur));
                 }
-                else if (selPista == 1) proy.capas[selI].dur = n; else proy.textos[selI].dur = n;
+                else if (selPista == 1) proy.capas[selI].dur = n; else if (selPista == 4) proy.piezas[selI].dur = n; else proy.textos[selI].dur = n;
             }
             else
             {
                 float n = Mathf.Clamp(origInicio + d, 0, Maximo);
-                if (selPista == 1) proy.capas[selI].inicio = n; else if (selPista == 2) proy.sonidos[selI].inicio = n; else if (selPista == 3) proy.textos[selI].inicio = n;
+                if (selPista == 1) proy.capas[selI].inicio = n; else if (selPista == 2) proy.sonidos[selI].inicio = n; else if (selPista == 3) proy.textos[selI].inicio = n; else if (selPista == 4) proy.piezas[selI].inicio = n;
                 else
                 {
                     // las escenas se reordenan al arrastrar
