@@ -13,7 +13,7 @@ public partial class Juego
     List<short> video; float videoInicio; Recurso mezcla; float mezclaInicio;
     float yaw, pitch = 18, dist = 9, salto, envioPos; int modoCam, emote;
     Vector3 camPos, camMira; bool arrastrando; float destello;
-    RenderTexture mapaTex;
+    Texture2D mapaTex;
     static readonly string[] Camaras = { "Detrás", "Selfie", "Primer plano", "Dron", "Trípode" };
 
     int Cuantos(int tipo) => mios.Count(r => r.tipo == tipo);
@@ -52,23 +52,32 @@ public partial class Juego
         Entregar(Turno.id, "", new List<Recurso>(mios));
     }
 
+    // mapa dibujado: mar, arena, pasto, caminos y construcciones
     void CrearMapaAereo()
     {
-        mapaTex = Lienzo(512, 512);
-        var o = new GameObject("MapaAereo").AddComponent<Camera>();
-        o.enabled = false; o.orthographic = true; o.orthographicSize = Radio + 6; o.cullingMask = ~(1 << 8);
-        o.clearFlags = CameraClearFlags.SolidColor; o.backgroundColor = Forma.Hex(0x2fb2e8);
-        o.transform.position = new Vector3(0, 150, 0); o.transform.rotation = Quaternion.Euler(90, 0, 0); o.farClipPlane = 300;
-        o.targetTexture = mapaTex;
-        bool niebla = RenderSettings.fog; RenderSettings.fog = false;
-        var activo = vivosRaiz.gameObject.activeSelf; vivosRaiz.gameObject.SetActive(false);
-        foreach (var n in nubes) n.gameObject.SetActive(false);
-        foreach (var n in globos) n.gameObject.SetActive(false);
-        o.Render();
-        foreach (var n in nubes) n.gameObject.SetActive(true);
-        foreach (var n in globos) n.gameObject.SetActive(true);
-        vivosRaiz.gameObject.SetActive(activo); RenderSettings.fog = niebla;
-        Destroy(o.gameObject);
+        const int N = 256;
+        float total = Radio + 6;
+        mapaTex = Pintar(N, N, (px, py) =>
+        {
+            var p = new Vector2((px + .5f) / N * 2 - 1, (py + .5f) / N * 2 - 1) * total;
+            float r = p.magnitude;
+            if (r > 79) return Forma.Hex(r < 81 ? 0xbdefff : 0x2fb2e8);
+            var c = Forma.Hex(r > 57.5f ? 0xffe29a : 0x8fdc62);
+            if (r < 15) c = Forma.Hex(r > 13.6f ? 0xe4b87f : 0xf6d7a8);
+            for (int i = 1; i < Puntos.Length; i++)
+            {
+                var q = new Vector2(Puntos[i].x, Puntos[i].z);
+                float k = Mathf.Clamp01(Vector2.Dot(p, q) / q.sqrMagnitude);
+                if ((p - q * k).magnitude < 2) c = Forma.Hex(0xf6d7a8);
+            }
+            foreach (var s in solidos)
+            {
+                float d = Vector2.Distance(p, new Vector2(s.x, s.y));
+                if (s.z >= 1.5f && d < s.z) c = Forma.Hex(d > s.z - 1 ? 0x2a1433 : s.z > 5 ? 0xc98ad8 : s.z > 4 ? 0x58d6f7 : 0xff8a7a);
+                else if (s.z < 1.5f && s.z > .5f && d < s.z + .7f) c = Forma.Hex(0x3f9b4f);
+            }
+            return c;
+        });
     }
 
     void Teletransportar(Vector3 p)
@@ -89,6 +98,21 @@ public partial class Juego
         }
         float r = new Vector2(p.x, p.z).magnitude;
         if (r > Radio) { p.x *= Radio / r; p.z *= Radio / r; }
+    }
+
+    // acerca la camara si se meteria dentro de una construccion o un arbol
+    Vector3 SinAtravesar(Vector3 de, Vector3 a)
+    {
+        var bueno = de;
+        for (int i = 1; i <= 24; i++)
+        {
+            var p = Vector3.Lerp(de, a, i / 24f);
+            if (p.y < 6)
+                foreach (var s in solidos)
+                    if (s.z > .5f && new Vector2(p.x - s.x, p.z - s.y).magnitude < s.z) return i > 6 ? bueno : Vector3.Lerp(de, a, .25f) + Vector3.up * 1.5f;
+            bueno = p;
+        }
+        return a;
     }
 
     List<short> Cuadro(List<short> l)
@@ -245,6 +269,7 @@ public partial class Juego
             else if (modoCam == 3) desde = cabeza + Quaternion.Euler(Mathf.Max(40, pitch), yaw, 0) * new Vector3(0, 0, -dist * 2.2f);
             else desde = cabeza + Quaternion.Euler(pitch, yaw, 0) * new Vector3(0, 0, -dist);
             if (desde.y < .4f) desde.y = .4f;
+            desde = SinAtravesar(cabeza, desde);
             float k = 1 - Mathf.Exp(-12 * dt);
             camPos = Vector3.Lerp(camPos, desde, k); camMira = Vector3.Lerp(camMira, cabeza, k);
         }

@@ -249,6 +249,7 @@ public partial class Juego
     {
         if (yoVivo == null) return;
         var ev = Event.current;
+        GUIUtility.keyboardControl = 0;
         if (destello > 0) Tinte(new Rect(-margen.x / escala, -margen.y / escala, Screen.width / escala, Screen.height / escala), new Color(1, 1, 1, destello));
         if (video != null)
         {
