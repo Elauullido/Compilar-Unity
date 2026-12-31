@@ -32,7 +32,7 @@ public partial class Juego
             case P.Final: PantallaFinal(); break;
             case P.Historial: PantallaHistorial(); break;
         }
-        if (Time.realtimeSinceStartup < avisoHasta)
+        if (Time.realtimeSinceStartup < avisoHasta && !Limpio)
         {
             var r = new Rect(340, 650, 600, 48);
             Panel(r, Tinta); Escribir(r, aviso, 18, Blanco);
@@ -251,11 +251,7 @@ public partial class Juego
         var ev = Event.current;
         GUIUtility.keyboardControl = 0;
         if (destello > 0) Tinte(new Rect(-margen.x / escala, -margen.y / escala, Screen.width / escala, Screen.height / escala), new Color(1, 1, 1, destello));
-        if (video != null)
-        {
-            Plano(new Rect(510, 16, 260, 40), Rojo, 18, 3);
-            Escribir(new Rect(510, 16, 260, 40), "● GRABANDO  " + (Time.time - videoInicio).ToString("0") + " / " + E.cfg.segundos + " s", 20, Blanco, TextAnchor.MiddleCenter, true);
-        }
+        if (Limpio) { HudLimpio(ev); return; }
         // lista de lo grabado
         Panel(new Rect(12, 12, 260, 560));
         Escribir(new Rect(24, 20, 236, 30), Turno.nombre + ", ¡a grabar!", 20, Tinta, TextAnchor.MiddleLeft, true);
@@ -290,12 +286,12 @@ public partial class Juego
         foreach (var a in Todos()) { var p = EnMapa(a.pos); float t = a == yoVivo ? 14 : 10; Icono(new Rect(p.x - t / 2 - 2, p.y - t / 2 - 2, t + 4, t + 4), tDisco, a == yoVivo ? Blanco : Tinta); Icono(new Rect(p.x - t / 2, p.y - t / 2, t, t), tDisco, Colores[a.j.color % 8]); }
         for (int i = 0; i < Lugares.Length; i++)
             if (Boton(new Rect(1040 + (i % 2) * 120, 318 + (i / 2) * 36, 114, 28), Lugares[i], Blanco, 14)) Teletransportar(Puntos[i]);
-        if (Boton(new Rect(1040, 466, 236, 34), "Cámara: " + Camaras[modoCam] + " (C)", Amarillo, 16)) modoCam = (modoCam + 1) % Camaras.Length;
+        if (Boton(new Rect(1040, 466, 236, 34), "Cámara: " + Camaras[modoCam] + " (C)", Amarillo, 16)) SiguienteCamara();
         for (int i = 3; i < Animaciones.Length; i++)
             if (Boton(new Rect(1040 + ((i - 3) % 2) * 120, 510 + ((i - 3) / 2) * 32, 114, 24), (i - 2) + " " + Animaciones[i], Blanco, 12, true, emote == i)) emote = emote == i ? 0 : i;
 
         // botones principales
-        if (E.cfg.videos > 0 && Boton(new Rect(300, 634, 180, 62), video != null ? "■ PARAR (R)" : "● VIDEO (R)", Rojo, 22)) BotonVideo();
+        if (E.cfg.videos > 0 && Boton(new Rect(300, 634, 180, 62), "● VIDEO (R)", Rojo, 22)) BotonVideo();
         if (E.cfg.fotos > 0 && Boton(new Rect(496, 634, 160, 62), "FOTO (F)", Turquesa, 22)) BotonFoto();
         if (E.cfg.audios > 0)
         {
@@ -310,8 +306,27 @@ public partial class Juego
             if (Cuantos(0) >= E.cfg.videos && Cuantos(1) >= E.cfg.fotos && Cuantos(2) >= E.cfg.audios || Time.time - confirma < 3) { FinGrabacion(); return; }
             confirma = Time.time; Aviso("Te faltan cosas. Pulsa TERMINÉ otra vez para salir igual.");
         }
-        Escribir(new Rect(12, 690, 280, 24), "WASD moverte · clic derecho girar", 13, Blanco, TextAnchor.MiddleLeft, true);
-        // arrastrar con el raton izquierdo sobre el mundo
+        Escribir(new Rect(12, 690, 520, 24), modoCam == CamDron ? "WASD volar · Espacio sube · Ctrl baja · arrastra para mirar" : "WASD moverte · arrastra para mirar · C cámara", 13, Blanco, TextAnchor.MiddleLeft, true);
+        Arrastre(ev);
+    }
+
+    // interfaz minima al grabar y al sacar fotos: solo los emotes
+    void HudLimpio(Event ev)
+    {
+        if (Time.time - limpioDesde < 2.5f)
+        {
+            var r = new Rect(440, 24, 400, 38);
+            Plano(r, Tinta, 18, 0);
+            Escribir(r, modoFoto ? "F: sacar foto · Esc: volver" : "R: terminar el video", 18, Blanco, TextAnchor.MiddleCenter, true);
+        }
+        for (int i = 3; i < Animaciones.Length; i++)
+            if (Boton(new Rect(40 + (i - 3) * 134, 664, 128, 40), (i - 2) + " " + Animaciones[i], Blanco, 14, true, emote == i)) emote = emote == i ? 0 : i;
+        Arrastre(ev);
+    }
+
+    // arrastrar con el raton izquierdo sobre el mundo
+    void Arrastre(Event ev)
+    {
         if (ev.type == EventType.MouseDown && ev.button == 0) arrastrando = true;
         if (ev.rawType == EventType.MouseUp) arrastrando = false;
     }

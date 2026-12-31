@@ -98,6 +98,7 @@ public partial class Juego
                         m.raiz.transform.position = new Vector3(L(b), 0, L(b + 1)); m.raiz.transform.localScale = Vector3.one;
                         m.raiz.transform.rotation = Quaternion.Euler(0, d[i * ancho + b + 2], 0);
                         Posar(m, d[i * ancho + b + 3], tiempo);
+                        if (TapaLente(new Vector3(L(0), L(1), L(2)), m.raiz.transform.position)) m.raiz.SetActive(false);
                     }
                     filmadora.transform.position = new Vector3(L(0), L(1), L(2)); filmadora.transform.LookAt(new Vector3(L(3), L(4), L(5)));
                     AplicarHora(r.hora); MoverIsla(tiempo); filmadora.Render(); hay = true;

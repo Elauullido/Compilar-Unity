@@ -39,7 +39,7 @@ public partial class Juego
 
     void GrabarAlgo()
     {
-        BotonFoto();
+        BotonFoto(); BotonFoto();
         var l = new List<short>();
         for (int i = 0; i < 45; i++) { yoVivo.pos.x += .12f; yoVivo.anim = 2; yoVivo.ry = 90; yoVivo.m.raiz.transform.position = yoVivo.pos; camMira = yoVivo.pos + Vector3.up * 1.8f; Cuadro(l); }
         Guardar(NuevoCon(0, 3, l));
@@ -83,7 +83,10 @@ public partial class Juego
                 yield return Foto("06-grabar");
                 for (int k = 0; k < Lugares.Length; k++) { Teletransportar(Puntos[k]); yaw = k == 3 ? 180 : k == 1 ? -90 : k == 2 ? 90 : k == 4 ? 225 : k == 6 ? 45 : k == 7 ? -45 : 0; pitch = 22; dist = 16; camPos = yoVivo.pos + Quaternion.Euler(pitch, yaw, 0) * new Vector3(0, 0, -dist); yield return Foto("07-lugar-" + k + "-" + Lugares[k]); }
                 Teletransportar(Puntos[0]); yaw = 0; modoCam = 1; dist = 8; yield return Foto("08-personajes-cerca"); modoCam = 0; dist = 9;
-                modoCam = 3; dist = 28; yield return Foto("09-dron"); modoCam = 0; dist = 9;
+                PonerCamara(CamDron); dron += new Vector3(9, 4, 6); yaw = -30; yield return new WaitForSecondsRealtime(1); yield return Foto("09-dron"); yaw = 0; PonerCamara(0);
+                PonerCamara(CamPrimera); yield return Foto("09b-primera");
+                BotonFoto(); yield return Foto("09c-encuadre"); BotonFoto(); PonerCamara(0); yield return new WaitForSecondsRealtime(1); yield return Foto("09d-miniatura");
+                BotonVideo(); yield return Foto("09e-grabando"); yield return new WaitForSecondsRealtime(3); yield return Foto("09f-grabando-limpio"); CortarVideo(); mios.Clear();
                 E.cfg.hora = 2; Teletransportar(Puntos[2]); yield return Foto("10-noche"); E.cfg.hora = 0;
             }
             GrabarAlgo();

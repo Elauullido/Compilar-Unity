@@ -14,7 +14,14 @@ public partial class Juego
     float yaw, pitch = 18, dist = 9, salto, envioPos; int modoCam, emote;
     Vector3 camPos, camMira; bool arrastrando; float destello;
     Texture2D mapaTex;
-    static readonly string[] Camaras = { "Detrás", "Selfie", "Primer plano", "Dron", "Trípode" };
+    Vector3 dron; bool modoFoto; float limpioDesde;
+    const int CamDron = 3, CamTripode = 4, CamPrimera = 5;
+    static readonly int[] OrdenCamaras = { 0, CamPrimera, 1, 2, CamDron, CamTripode };
+    // mientras se graba video o se encuadra una foto, en pantalla solo quedan los emotes
+    bool Limpio => pantalla == P.Grabar && (video != null || modoFoto);
+    // un muneco pegado a la lente (la primera persona) no se dibuja
+    static bool TapaLente(Vector3 lente, Vector3 pies) => lente.y > .8f && lente.y < 3.2f && new Vector2(lente.x - pies.x, lente.z - pies.z).magnitude < .9f;
+    static readonly string[] Camaras = { "Detrás", "Selfie", "Primer plano", "Dron", "Trípode", "1ª persona" };
 
     int Cuantos(int tipo) => mios.Count(r => r.tipo == tipo);
     int Meta(int tipo) => tipo == 0 ? E.cfg.videos : tipo == 1 ? E.cfg.fotos : E.cfg.audios;
@@ -22,7 +29,7 @@ public partial class Juego
     void EmpezarGrabacion()
     {
         pantalla = P.Grabar;
-        mios.Clear(); video = null; mezcla = null; emote = 0; modoCam = 0; dist = 9; pitch = 18; yaw = 0;
+        mios.Clear(); video = null; mezcla = null; emote = 0; modoCam = 0; dist = 9; pitch = 18; yaw = 0; modoFoto = false;
         foreach (Transform h in vivosRaiz) h.gameObject.SetActive(false);
         vivosRaiz.gameObject.SetActive(true);
         otros.Clear(); remotos.Clear();
@@ -42,7 +49,7 @@ public partial class Juego
         if (yoVivo == null) return;
         Destroy(yoVivo.m.raiz);
         foreach (var o in otros) Destroy(o.m.raiz);
-        yoVivo = null; otros.Clear(); video = null; mezcla = null;
+        yoVivo = null; otros.Clear(); video = null; mezcla = null; modoFoto = false;
     }
 
     void FinGrabacion()
@@ -86,7 +93,21 @@ public partial class Juego
         yoVivo.pos = p + new Vector3(0, 0, -.5f);
         Empujar(ref yoVivo.pos);
         camPos = yoVivo.pos + Quaternion.Euler(0, yaw, 0) * new Vector3(0, 4, -9); camMira = yoVivo.pos;
+        dron = yoVivo.pos + Quaternion.Euler(0, yaw, 0) * new Vector3(0, 9, -12);
+        if (modoCam == CamDron) camPos = dron;
     }
+
+    void PonerCamara(int modo)
+    {
+        if (modo == CamDron)
+        {
+            dron = yoVivo.pos + Quaternion.Euler(0, yaw, 0) * new Vector3(0, 11, -14); pitch = 35;
+        }
+        else if (modo == CamPrimera) pitch = 0;
+        else if (modoCam == CamDron || modoCam == CamPrimera) pitch = 18;
+        modoCam = modo;
+    }
+    void SiguienteCamara() => PonerCamara(OrdenCamaras[(Array.IndexOf(OrdenCamaras, modoCam) + 1) % OrdenCamaras.Length]);
 
     void Empujar(ref Vector3 p)
     {
@@ -151,6 +172,7 @@ public partial class Juego
     {
         if (video != null) { CortarVideo(); return; }
         if (Lleno(0)) return;
+        modoFoto = false; limpioDesde = Time.time;
         video = new List<short>(); videoInicio = Time.time; Sonar(efectos[1], .5f);
     }
 
@@ -165,6 +187,9 @@ public partial class Juego
     void BotonFoto()
     {
         if (Lleno(1)) return;
+        // el primer toque encuadra sin interfaz, el segundo saca la foto
+        if (!modoFoto && video == null) { modoFoto = true; limpioDesde = Time.time; return; }
+        modoFoto = false;
         Guardar(NuevoCon(1, Time.time % 100, Cuadro(new List<short>())));
         destello = 1; Sonar(efectos[5], .5f, 1.8f);
     }
@@ -211,14 +236,20 @@ public partial class Juego
         if (Input.GetKeyDown(KeyCode.R)) BotonVideo();
         if (Input.GetKeyDown(KeyCode.F)) BotonFoto();
         if (Input.GetKeyDown(KeyCode.V)) BotonAudio();
-        if (Input.GetKeyDown(KeyCode.C)) { modoCam = (modoCam + 1) % Camaras.Length; }
-        if (Input.GetKeyDown(KeyCode.Space) && salto <= 0) salto = .7f;
+        if (Input.GetKeyDown(KeyCode.C)) SiguienteCamara();
+        if (Input.GetKeyDown(KeyCode.Escape)) modoFoto = false;
+        if (modoFoto && Input.GetKeyDown(KeyCode.Return)) BotonFoto();
+        bool vuela = modoCam == CamDron, primera = modoCam == CamPrimera;
+        if (!vuela && Input.GetKeyDown(KeyCode.Space) && salto <= 0) salto = .7f;
         for (int i = 0; i < 9; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) emote = emote == i + 3 ? 0 : i + 3;
 
-        if (Input.GetMouseButton(1) || arrastrando) { yaw += Input.GetAxisRaw("Mouse X") * 3.5f; pitch = Mathf.Clamp(pitch - Input.GetAxisRaw("Mouse Y") * 2.5f, -5, 75); }
-        if (Tecla(KeyCode.Q)) yaw -= 90 * dt;
-        if (Tecla(KeyCode.E)) yaw += 90 * dt;
-        dist = Mathf.Clamp(dist - Input.mouseScrollDelta.y * .8f, 3.5f, 28);
+        if (Input.GetMouseButton(1) || arrastrando) { yaw += Input.GetAxisRaw("Mouse X") * 3.5f; pitch = Mathf.Clamp(pitch - Input.GetAxisRaw("Mouse Y") * 2.5f, vuela || primera ? -60 : -5, vuela ? 89 : 75); }
+        if (!vuela)
+        {
+            if (Tecla(KeyCode.Q)) yaw -= 90 * dt;
+            if (Tecla(KeyCode.E)) yaw += 90 * dt;
+            dist = Mathf.Clamp(dist - Input.mouseScrollDelta.y * .8f, 3.5f, 28);
+        }
 
         var dir = Vector3.zero;
         if (Tecla(KeyCode.W) || Tecla(KeyCode.UpArrow)) dir.z++;
@@ -226,6 +257,18 @@ public partial class Juego
         if (Tecla(KeyCode.D) || Tecla(KeyCode.RightArrow)) dir.x++;
         if (Tecla(KeyCode.A) || Tecla(KeyCode.LeftArrow)) dir.x--;
         bool camina = Input.GetKey(KeyCode.LeftShift);
+        if (vuela)
+        {
+            // con el dron las teclas mueven la camara y el personaje se queda donde esta
+            var paso = Quaternion.Euler(0, yaw, 0) * dir.normalized;
+            if (Tecla(KeyCode.Space) || Tecla(KeyCode.E)) paso.y += 1;
+            if (Tecla(KeyCode.LeftControl) || Tecla(KeyCode.Q)) paso.y -= 1;
+            dron += paso * (camina ? 28 : 12) * dt + Quaternion.Euler(pitch, yaw, 0) * Vector3.forward * Input.mouseScrollDelta.y * 1.5f;
+            dron.y = Mathf.Clamp(dron.y, .8f, 45);
+            float lejos = new Vector2(dron.x, dron.z).magnitude;
+            if (lejos > Radio + 15) { dron.x *= (Radio + 15) / lejos; dron.z *= (Radio + 15) / lejos; }
+            dir = Vector3.zero;
+        }
         if (dir != Vector3.zero)
         {
             var mov = Quaternion.Euler(0, yaw, 0) * dir.normalized;
@@ -235,6 +278,7 @@ public partial class Juego
         }
         else yoVivo.anim = emote;
         if (salto > 0) { salto -= dt; yoVivo.anim = 3; }
+        if (primera) yoVivo.ry = yaw;
         Empujar(ref yoVivo.pos);
 
         foreach (var o in otros)
@@ -261,12 +305,21 @@ public partial class Juego
         }
 
         var cabeza = yoVivo.pos + Vector3.up * 1.8f;
-        if (modoCam != 4)
+        if (primera)
+        {
+            camPos = yoVivo.pos + Vector3.up * 1.9f;
+            camMira = camPos + Quaternion.Euler(pitch, yaw, 0) * Vector3.forward * 6;
+        }
+        else if (vuela)
+        {
+            camPos = Vector3.Lerp(camPos, dron, 1 - Mathf.Exp(-10 * dt));
+            camMira = camPos + Quaternion.Euler(pitch, yaw, 0) * Vector3.forward * 8;
+        }
+        else if (modoCam != CamTripode)
         {
             Vector3 desde;
             if (modoCam == 1) desde = cabeza + Quaternion.Euler(-pitch * .3f, yoVivo.ry, 0) * new Vector3(0, .2f, dist * .65f);
             else if (modoCam == 2) desde = cabeza + Quaternion.Euler(pitch * .5f, yaw, 0) * new Vector3(0, 0, -4);
-            else if (modoCam == 3) desde = cabeza + Quaternion.Euler(Mathf.Max(40, pitch), yaw, 0) * new Vector3(0, 0, -dist * 2.2f);
             else desde = cabeza + Quaternion.Euler(pitch, yaw, 0) * new Vector3(0, 0, -dist);
             if (desde.y < .4f) desde.y = .4f;
             desde = SinAtravesar(cabeza, desde);
@@ -275,6 +328,7 @@ public partial class Juego
         }
         else camMira = Vector3.Lerp(camMira, cabeza, 1 - Mathf.Exp(-8 * dt));
         principal.transform.position = camPos; principal.transform.LookAt(camMira);
+        foreach (var a in Todos()) a.m.raiz.SetActive(!TapaLente(camPos, a.pos));
 
         if (video != null)
         {
