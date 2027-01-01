@@ -104,6 +104,27 @@ public static class Sonido
         return (float)Math.Sqrt(s / Math.Max(1, n));
     }
 
+    // Busca los tramos con sonido en una onda de 20 valores por segundo
+    public static List<float[]> Tramos(IList<float> onda)
+    {
+        var r = new List<float[]>();
+        if (onda.Count == 0) return r;
+        var orden = new List<float>(onda);
+        orden.Sort();
+        float umbral = Math.Max(0.015f, orden[(int)(orden.Count * 0.9f)] * 0.25f);
+        int ini = -1, fin = -1;
+        for (int i = 0; i <= onda.Count + 8; i++)
+        {
+            if (i < onda.Count && onda[i] > umbral) { if (ini < 0) ini = i; fin = i; }
+            if (ini >= 0 && (i - fin > 7 || i - ini >= 200 || i >= onda.Count + 8))
+            {
+                if (fin - ini >= 7) r.Add(new[] { ini / 20f, (fin + 1) / 20f });
+                ini = -1;
+            }
+        }
+        return r;
+    }
+
     // Efectos de escena generados: 1 boing, 2 campana, 3 golpe, 4 alarma
     public static float[] Ruido(int tipo)
     {

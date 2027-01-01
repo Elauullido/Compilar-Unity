@@ -41,11 +41,16 @@ jobs:
           pulseaudio -D --exit-idle-time=-1 || true
           pactl load-module module-null-sink || true
           ffmpeg -loglevel error -f lavfi -i testsrc2=size=640x360:rate=24 -f lavfi -i sine=frequency=330 -t 7 -c:v libvpx -c:a libvorbis "$RUNNER_TEMP/prueba.webm"
-          mkdir -p fotos
+          mkdir -p fotos zip
+          cp "$RUNNER_TEMP/prueba.webm" zip/dialogo.webm
+          printf '1\n00:00:00,500 --> 00:00:01,800\nAna: Primera prueba\n\n2\n00:00:02,200 --> 00:00:03,600\nBeto: Segunda prueba\n\n3\n00:00:04,000 --> 00:00:05,500\nAna: Tercera prueba\n' > zip/dialogo.srt
+          # tres pitidos separados por silencio, para probar la deteccion de voces
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=640x360:rate=24 -f lavfi -i "aevalsrc=0.5*sin(2*PI*300*t)*(between(t\,0.5\,1.5)+between(t\,2.5\,3.5)+between(t\,4.5\,5.5))" -t 7 -c:v libvpx -c:a libvorbis zip/voces.webm
+          (cd zip && zip -q ../prueba.zip *)
           sudo chmod -R a+rwX Doblacho/Build
-          timeout 400 xvfb-run -a -s "-screen 0 1280x720x24" Doblacho/Build/Doblacho.x86_64 \
+          timeout 500 xvfb-run -a -s "-screen 0 1280x720x24" Doblacho/Build/Doblacho.x86_64 \
             -force-glcore -screen-fullscreen 0 -screen-width 1280 -screen-height 720 \
-            -capturas "$PWD/fotos" -video "$RUNNER_TEMP/prueba.webm" -logFile "$PWD/fotos/juego.log" || echo "salida $?"
+            -capturas "$PWD/fotos" -video "$RUNNER_TEMP/prueba.webm" -zip "$PWD/prueba.zip" -logFile "$PWD/fotos/juego.log" || echo "salida $?"
           if [ -f fotos/doblaje.avi ]; then ffmpeg -loglevel error -ss 3 -i fotos/doblaje.avi -frames:v 1 fotos/21-video-exportado.png || true; rm fotos/doblaje.avi; fi
           cat fotos/informe.txt || echo "sin informe"
 

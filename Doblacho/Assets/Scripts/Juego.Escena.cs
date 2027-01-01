@@ -23,7 +23,17 @@ public partial class Juego
     int pruebaLinea;
     int efecto;
 
-    bool exportando;
+    bool exportando, midiendo;
+
+    // Anota el volumen del video original mientras suena (para dibujar la onda)
+    void Medir(Escena e)
+    {
+        var a = captura.Sacar();
+        int i = (int)(((float)video.time - e.desde) * 20);
+        if (a.Length == 0 || i < 0 || i > 12000) return;
+        while (e.onda.Count <= i) e.onda.Add(e.onda.Count > 0 && i - e.onda.Count < 4 ? Sonido.Volumen(a, 0, a.Length) : 0);
+        e.onda[i] = Sonido.Volumen(a, 0, a.Length);
+    }
 
     bool Toma(int i, out float[] a)
     {
@@ -82,6 +92,12 @@ public partial class Juego
 
     void ActualizarEscena()
     {
+        bool medir = !exportando && sonando != null && sonando.EsVideo && !preparando && paso == Paso.Guia;
+        if (medir && !midiendo) captura.Empezar();
+        if (medir) Medir(sonando);
+        else if (midiendo) captura.Parar();
+        midiendo = medir;
+
         if (sonando == null || preparando) { audioVideo.mute = false; return; }
         reloj += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
         bool callar = paso == Paso.Grabando;
@@ -108,7 +124,7 @@ public partial class Juego
     }
 
     // Dibuja la escena en el momento actual
-    void Escenario(Rect r, Escena e, float t)
+    void Escenario(Rect r, Escena e, float t, bool conTexto = true)
     {
         int linea = e.lineas.FindIndex(l => t >= l.inicio && t < l.inicio + l.dur);
         if (e.EsVideo)
@@ -130,12 +146,12 @@ public partial class Juego
             var l = linea >= 0 ? e.lineas[linea] : null;
             Dibujo.Escena(r, e, t, l?.quien ?? -1, l?.gesto ?? 0, boca);
         }
-        if (linea >= 0)
+        if (linea >= 0 && conTexto)
         {
             var l = e.lineas[linea];
             var g = new Rect(r.x + r.width * 0.07f, r.y + 14, r.width * 0.86f, r.height * 0.15f);
             UI.Forma(g, UI.Blanco, 22);
-            UI.Texto(new Rect(g.x + 14, g.y, g.width - 28, g.height), l.texto, Mathf.RoundToInt(r.height / 19), UI.Borde, TextAnchor.MiddleCenter);
+            UI.Texto(new Rect(g.x + 14, g.y, g.width - 28, g.height), l.texto == "" ? "(improvisa)" : l.texto, Mathf.RoundToInt(r.height / 19), UI.Borde, TextAnchor.MiddleCenter);
             var quien = new Rect(g.x + 20, g.yMax - 8, 190, 30);
             UI.Forma(quien, UI.Sol, 14, 3);
             UI.Texto(quien, e.personajes[l.quien], 19, UI.Borde, TextAnchor.MiddleCenter, true);
@@ -200,7 +216,7 @@ public partial class Juego
         const int fps = 15;
         Avi avi = null;
         Texture2D foto = null;
-        Reproducir(e, 0, e.Duracion, true);
+        Reproducir(e, e.desde, e.Duracion, true);
         while (preparando) yield return null;
         captura.Empezar();
         while (sonando == e)
@@ -214,7 +230,7 @@ public partial class Juego
                 avi = new Avi(ruta, w, h, fps, AudioSettings.outputSampleRate);
             }
             if (w != foto.width || h != foto.height) break; // cambio el tamaño de la ventana
-            int toca = (int)(reloj * fps);
+            int toca = (int)((reloj - e.desde) * fps);
             if (toca > avi.Cuadros)
             {
                 foto.ReadPixels(new Rect(px.x, Screen.height - px.y - h, w, h), 0, 0);

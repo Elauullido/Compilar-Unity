@@ -12,22 +12,23 @@ public partial class Juego : MonoBehaviour
 {
     const byte MHola = 1, MEstado = 2, MLinea = 3, MVoz = 4, MChao = 5;
     const int Trozo = 30000;
-    public const int Lobby = 0, Grabando = 1, Estreno = 2, Votando = 3, Resultados = 4;
+    public const int Lobby = 0, Grabando = 1, Estreno = 2, Reparto = 3;
 
     [Serializable] class Jugador
     {
-        public int id, puntos, voto, tengo; public string nombre = ""; public bool tieneEscena = true;
+        public int id, quiere, tengo; public string nombre = ""; public bool tieneEscena = true;
         [NonSerialized] public float visto;
     }
     [Serializable] class Ficha // lo que cada jugador le cuenta al anfitrion
     {
-        public string nombre = ""; public int ronda, voto, tengo; public bool tieneEscena;
+        public string nombre = ""; public int ronda, quiere, tengo; public bool tieneEscena;
     }
     [Serializable] class Estado // lo que el anfitrion le cuenta a todos
     {
         public int fase, ronda; public string escena = "", titulo = "";
         public List<Jugador> jugadores = new List<Jugador>();
         public List<int> duenos = new List<int>();
+        public List<int> reparto = new List<int>(); // jugador de cada personaje
     }
 
     enum Pantalla { Menu, Unirse, Sala, Partida, Paquetes, Editor, Ajustes }
@@ -108,19 +109,21 @@ public partial class Juego : MonoBehaviour
         paquetes.Clear();
         foreach (var d in Directory.GetDirectories(carpetaPaquetes).OrderBy(x => x))
         {
-            var ruta = Path.Combine(d, "pack.json");
-            if (!File.Exists(ruta)) continue;
             try
             {
+                var ruta = Path.Combine(d, "pack.json");
+                if (!File.Exists(ruta)) ArmarPaquete(d);
+                if (!File.Exists(ruta)) continue;
                 var p = JsonUtility.FromJson<Paquete>(File.ReadAllText(ruta));
                 if (p == null || p.escenas == null) continue;
                 p.nombre = Path.GetFileName(d);
-                p.escenas.RemoveAll(e => e.lineas.Count == 0 || e.personajes.Count == 0 ||
+                p.escenas.RemoveAll(e => e.personajes.Count == 0 || e.personajes.Count > 8 ||
                     e.lineas.Any(l => l.quien < 0 || l.quien >= e.personajes.Count || l.dur <= 0 || l.dur > 30));
                 foreach (var e in p.escenas)
                 {
                     e.carpeta = d;
                     e.video = Path.GetFileName(e.video ?? "");
+                    if (e.onda == null) e.onda = new List<float>();
                     e.lineas = e.lineas.OrderBy(l => l.inicio).Take(200).ToList();
                 }
                 paquetes.Add(p);
@@ -129,7 +132,50 @@ public partial class Juego : MonoBehaviour
         }
     }
 
-    List<Escena> TodasLasEscenas() => Escenas.Incluidas.Concat(paquetes.SelectMany(p => p.escenas)).ToList();
+    static string LeerTexto(string ruta)
+    {
+        var t = File.ReadAllText(ruta);
+        return t.IndexOf('\uFFFD') < 0 ? t : File.ReadAllText(ruta, Encoding.GetEncoding(28591));
+    }
+
+    // Cada video con su .srt del mismo nombre se convierte en una o varias escenas
+    void ArmarPaquete(string carpeta)
+    {
+        var p = new Paquete { nombre = Path.GetFileName(carpeta) };
+        foreach (var v in Directory.GetFiles(carpeta).Where(PaqueteZip.EsVideo).OrderBy(x => x))
+        {
+            var titulo = Path.GetFileNameWithoutExtension(v);
+            var srt = Path.Combine(carpeta, titulo + ".srt");
+            var partes_ = Subtitulos.Partir(File.Exists(srt) ? Subtitulos.Leer(LeerTexto(srt)) : new List<Subtitulos.Bloque>());
+            if (partes_.Count == 0) partes_.Add(new List<Subtitulos.Bloque>());
+            for (int n = 0; n < partes_.Count; n++)
+            {
+                var e = new Escena { id = p.nombre + "/" + titulo + "/" + n, titulo = partes_.Count > 1 ? titulo + " " + (n + 1) : titulo, video = Path.GetFileName(v) };
+                var nombres = partes_[n].Select(b => b.quien).Where(q => q != "").Distinct().Take(8).ToList();
+                bool sinNombres = nombres.Count == 0;
+                e.personajes.AddRange(sinNombres ? new List<string> { "Voz 1", "Voz 2" } : nombres);
+                e.desde = partes_[n].Count > 0 ? Mathf.Max(0, partes_[n][0].inicio - 1.5f) : 0;
+                for (int i = 0; i < partes_[n].Count; i++)
+                {
+                    var b = partes_[n][i];
+                    e.lineas.Add(new Linea
+                    {
+                        quien = sinNombres ? i % 2 : Mathf.Max(0, nombres.IndexOf(b.quien)),
+                        inicio = b.inicio, dur = Mathf.Clamp(b.fin - b.inicio, 0.5f, 30), texto = b.texto
+                    });
+                }
+                p.escenas.Add(e);
+            }
+        }
+        if (p.escenas.Count > 0) File.WriteAllText(Path.Combine(carpeta, "pack.json"), JsonUtility.ToJson(p));
+    }
+
+    // Con videos propios se muestran solo esos; si no hay ninguno, los ejemplos
+    List<Escena> TodasLasEscenas()
+    {
+        var mias = paquetes.SelectMany(p => p.escenas).Where(e => e.lineas.Count > 0).ToList();
+        return mias.Count > 0 ? mias : Escenas.Incluidas;
+    }
 
     Escena Actual() => TodasLasEscenas().FirstOrDefault(e => e.id == estado.escena &&
         (!e.EsVideo || File.Exists(Path.Combine(e.carpeta, e.video))));
@@ -141,7 +187,8 @@ public partial class Juego : MonoBehaviour
     {
         SalirSala();
         local = anfitrion = true;
-        estado = new Estado { escena = Escenas.Incluidas[0].id, titulo = Escenas.Incluidas[0].titulo };
+        var primera = TodasLasEscenas()[0];
+        estado = new Estado { escena = primera.id, titulo = primera.titulo };
         estado.jugadores.Add(new Jugador { id = 1, nombre = nombre });
         pantalla = Pantalla.Sala;
     }
@@ -155,7 +202,7 @@ public partial class Juego : MonoBehaviour
         anfitrion = crear;
         sala = new Sala();
         estado = new Estado();
-        if (crear) { estado.escena = Escenas.Incluidas[0].id; estado.titulo = Escenas.Incluidas[0].titulo; }
+        if (crear) { var primera = TodasLasEscenas()[0]; estado.escena = primera.id; estado.titulo = primera.titulo; }
         sala.Conectar(crear ? "" : codigo);
         limiteConexion = Time.unscaledTime + 25;
         ultimoEstado = 0;
@@ -232,7 +279,7 @@ public partial class Juego : MonoBehaviour
                 var yo = estado.jugadores.FirstOrDefault(j => j.id == MiId);
                 var f = new Ficha
                 {
-                    nombre = nombre, ronda = estado.ronda, tengo = tomas.Count, voto = miVoto,
+                    nombre = nombre, ronda = estado.ronda, tengo = tomas.Count, quiere = miEleccion,
                     tieneEscena = estado.escena == "" || Actual() != null
                 };
                 sala.Enviar(MHola, Encoding.UTF8.GetBytes(JsonUtility.ToJson(f)));
@@ -275,7 +322,7 @@ public partial class Juego : MonoBehaviour
             j.nombre = (f.nombre ?? "").Length > 14 ? f.nombre.Substring(0, 14) : f.nombre ?? "";
             j.visto = Time.unscaledTime;
             j.tieneEscena = f.tieneEscena;
-            if (f.ronda == estado.ronda) { j.voto = f.voto; j.tengo = f.tengo; }
+            if (f.ronda == estado.ronda) { j.quiere = f.quiere; j.tengo = f.tengo; }
         }
         else if (m.tipo == MEstado && !anfitrion)
         {
@@ -326,27 +373,28 @@ public partial class Juego : MonoBehaviour
     }
 
     // ---------- Reglas (solo anfitrion) ----------
-    void Empezar()
+    void Repartir()
     {
         var e = Actual();
         if (e == null) return;
         estado.ronda++;
         estado.duenos.Clear();
-        int n = estado.jugadores.Count, corre = (estado.ronda - 1) % n;
-        // Con mas personajes que jugadores, uno hace varios. Si sobran jugadores, se turnan las lineas.
-        var usadas = new int[e.personajes.Count];
-        foreach (var l in e.lineas)
-        {
-            int c = l.quien, j = c % n;
-            if (n > e.personajes.Count)
-            {
-                int comparten = (n - c + e.personajes.Count - 1) / e.personajes.Count;
-                j = c + e.personajes.Count * (usadas[c]++ % comparten);
-            }
-            estado.duenos.Add(estado.jugadores[(j + corre) % n].id);
-        }
-        foreach (var j in estado.jugadores) { j.voto = 0; j.tengo = 0; }
+        estado.reparto = e.personajes.Select(p => 0).ToList();
+        foreach (var j in estado.jugadores) { j.quiere = 0; j.tengo = 0; }
         NuevaRonda();
+        Fase(Reparto);
+    }
+
+    void EmpezarGrabacion()
+    {
+        var e = Actual();
+        if (e == null || estado.jugadores.Count == 0) return;
+        // los personajes libres van para quien tenga menos
+        for (int c = 0; c < estado.reparto.Count; c++)
+            if (!estado.jugadores.Any(j => j.id == estado.reparto[c]))
+                estado.reparto[c] = estado.jugadores.OrderBy(j => estado.reparto.Count(id => id == j.id)).First().id;
+        estado.duenos = e.lineas.Select(l => estado.reparto[l.quien]).ToList();
+        foreach (var j in estado.jugadores) j.tengo = 0;
         Fase(Grabando);
     }
 
@@ -363,7 +411,18 @@ public partial class Juego : MonoBehaviour
         {
             estado.jugadores.RemoveAll(j => j.id != MiId && Time.unscaledTime - j.visto > 10);
             var yo = estado.jugadores.FirstOrDefault(j => j.id == MiId);
-            if (yo != null) { yo.tengo = tomas.Count; yo.voto = miVoto; yo.tieneEscena = Actual() != null; yo.nombre = nombre; }
+            if (yo != null) { yo.tengo = tomas.Count; yo.quiere = miEleccion; yo.tieneEscena = Actual() != null; yo.nombre = nombre; }
+        }
+        if (estado.fase == Reparto && !local)
+        {
+            for (int c = 0; c < estado.reparto.Count; c++)
+            {
+                var dueno = estado.jugadores.FirstOrDefault(j => j.id == estado.reparto[c]);
+                if (dueno != null && (dueno.quiere & 1 << c) != 0) continue;
+                var quiere = estado.jugadores.FirstOrDefault(j => (j.quiere & 1 << c) != 0);
+                int nuevo = quiere == null ? 0 : quiere.id;
+                if (nuevo != estado.reparto[c]) { estado.reparto[c] = nuevo; ultimoEnvio = 0; }
+            }
         }
         if (estado.fase == Grabando)
         {
@@ -372,26 +431,15 @@ public partial class Juego : MonoBehaviour
             bool listas = Enumerable.Range(0, estado.duenos.Count).All(i => tomas.ContainsKey(i) || !presentes.Contains(estado.duenos[i]));
             if (listas && (local || estado.jugadores.All(j => j.tengo >= necesarias))) Fase(Estreno);
         }
-        else if (estado.fase == Votando && !local && estado.jugadores.Count > 1 && estado.jugadores.All(j => j.voto != 0)) Contar();
-    }
-
-    void Contar()
-    {
-        foreach (var v in estado.jugadores)
-        {
-            var elegido = estado.jugadores.FirstOrDefault(j => j.id == v.voto);
-            if (elegido != null && elegido.id != v.id) elegido.puntos += 100;
-        }
-        Fase(Resultados);
     }
 
     // ---------- Comun a todos ----------
-    int miVoto, miLinea = -1;
+    int miEleccion, miLinea = -1;
 
     void NuevaRonda()
     {
         tomas.Clear(); partes.Clear(); porReenviar.Clear();
-        miVoto = 0; miLinea = -1; crudo = null; paso = Paso.Esperando;
+        miEleccion = 0; miLinea = -1; crudo = null; paso = Paso.Esperando;
         DetenerEscena();
         ultimoReenvio = Time.unscaledTime;
     }
@@ -401,6 +449,6 @@ public partial class Juego : MonoBehaviour
         DetenerEscena();
         if (estado.fase == Lobby) pantalla = Pantalla.Sala;
         else pantalla = Pantalla.Partida;
-        if (estado.fase == Estreno) { var e = Actual(); if (e != null) Reproducir(e, 0, e.Duracion, true); }
+        if (estado.fase == Estreno) { var e = Actual(); if (e != null) Reproducir(e, e.desde, e.Duracion, true); }
     }
 }

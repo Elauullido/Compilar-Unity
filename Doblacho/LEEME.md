@@ -10,6 +10,12 @@ El logo, el icono y la portada son propios: `python3 herramientas/arte.py`. Las 
 Al actualizar en Android puede pedir desinstalar la versión anterior (se borran tus paquetes: compártelos antes).
 
 ## Videos y paquetes
+### Lo más fácil: un .zip con tus videos
+- Videos .mp4 (o .webm/.mov), sin carpetas dentro del zip.
+- Opcional: un .srt por video con el mismo nombre (`escena.mp4` y `escena.srt`). Queda listo solo.
+- En el .srt, si escribes `Nombre: texto`, ese es el personaje. Sin nombres se alternan dos voces.
+- Un video largo se parte en escenas de hasta 8 líneas.
+- Sin .srt: Mis videos > Preparar > Detectar voces (funciona mejor sin música de fondo) y escribe el texto.
 - Paquetes y videos > Nueva escena con video: elige un mp4, marca Inicio y Fin de cada línea, asigna personaje y guarda.
 - "Compartir .zip" crea el paquete. Tus amigos usan "Importar paquete .zip".
 - Un paquete es un zip con pack.json y los videos, sin carpetas.

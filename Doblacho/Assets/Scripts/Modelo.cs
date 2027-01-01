@@ -10,13 +10,15 @@ using System.Collections.Generic;
 {
     public string id = "", titulo = "", video = "";
     public int fondo;
+    public float desde;                          // segundo del video donde empieza
+    public List<float> onda = new List<float>(); // volumen del original, 20 por segundo desde "desde"
     public List<string> personajes = new List<string>();
     public List<Linea> lineas = new List<Linea>();
     [NonSerialized] public string carpeta;
     public bool EsVideo => !string.IsNullOrEmpty(video);
     public float Duracion
     {
-        get { float f = 0; foreach (var l in lineas) f = Math.Max(f, l.inicio + l.dur); return f + 1f; }
+        get { float f = desde; foreach (var l in lineas) f = Math.Max(f, l.inicio + l.dur); return f + 1f; }
     }
 }
 

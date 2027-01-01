@@ -71,7 +71,9 @@ public partial class Juego
         pagina = 1;
         yield return Foto("07-sala-pagina2");
         pagina = 0;
-        Empezar();
+        Repartir();
+        yield return Foto("07b-reparto");
+        EmpezarGrabacion();
         yield return Foto("08-grabar");
         paso = Paso.Cuenta; cuenta = 2.6f;
         yield return Foto("09-cuenta", 0.1f);
@@ -93,12 +95,6 @@ public partial class Juego
         Anotar(nuevo == null ? "FALLA exportar video" : "OK exportar video " + new FileInfo(nuevo).Length);
         if (nuevo != null) File.Copy(nuevo, Path.Combine(carpetaFotos, "doblaje.avi"), true);
 
-        votante = 0; Fase(Votando);
-        yield return Foto("13-votos");
-        estado.jugadores[0].puntos = 300; estado.jugadores[1].puntos = 500; estado.jugadores[2].puntos = 100;
-        Fase(Resultados);
-        yield return Foto("14-resultados");
-
         SalirSala();
         CargarPaquetes(); pantalla = Pantalla.Paquetes;
         yield return Foto("15-paquetes-vacio");
@@ -119,12 +115,44 @@ public partial class Juego
             {
                 CrearLocal();
                 estado.escena = mia.id; estado.titulo = mia.titulo;
-                Empezar();
+                Repartir();
+                EmpezarGrabacion();
+                yield return Foto("17b-grabar-video");
+                Reproducir(mia, mia.lineas[0].inicio, mia.lineas[0].inicio + mia.lineas[0].dur, false); paso = Paso.Guia;
+                yield return Foto("17c-onda-original", 2.4f);
+                paso = Paso.Esperando;
                 for (int i = 0; i < mia.lineas.Count; i++) tomas[i] = Voz(1.5f);
                 yield return Foto("18-estreno-video", 2.5f);
                 Anotar(video.isPrepared ? "OK video reproducido" : "FALLA video");
                 SalirSala();
             }
+        }
+
+        var zip = Argumento("-zip");
+        if (zip != null && File.Exists(zip))
+        {
+            PaqueteZip.Importar(zip, carpetaPaquetes);
+            CargarPaquetes();
+            var todas = paquetes.SelectMany(p => p.escenas).ToList();
+            var conSrt = todas.FirstOrDefault(x => x.titulo == "dialogo");
+            Anotar(conSrt != null && conSrt.lineas.Count == 3 && conSrt.personajes.Count == 2 ? "OK zip con subtitulos" : "FALLA zip con subtitulos");
+            var sinSrt = todas.FirstOrDefault(x => x.titulo == "voces");
+            var suyo = paquetes.FirstOrDefault(p => p.escenas.Contains(sinSrt));
+            if (sinSrt != null)
+            {
+                pantalla = Pantalla.Paquetes;
+                yield return Foto("18b-paquete-importado");
+                EditarEscena(suyo, sinSrt);
+                yield return new WaitForSecondsRealtime(3);
+                var editando = borrador;
+                yield return Detectar(editando);
+                Anotar(editando.lineas.Count == 3 ? "OK detectar voces" : "FALLA detectar voces: " + editando.lineas.Count);
+                yield return Foto("18c-voces-detectadas");
+                CerrarEditor();
+            }
+            else Anotar("FALLA zip sin subtitulos");
+            foreach (var p in paquetes.ToList()) Directory.Delete(Path.Combine(carpetaPaquetes, p.nombre), true);
+            CargarPaquetes();
         }
 
         yield return PruebaEnLinea();
@@ -150,7 +178,7 @@ public partial class Juego
             Sala.Mensaje m;
             while (otro.Entrada.TryDequeue(out m))
                 if (m.tipo == MEstado) suyo = JsonUtility.FromJson<Estado>(Encoding.UTF8.GetString(m.datos));
-            var ficha = new Ficha { nombre = "Cata", ronda = suyo.ronda, tieneEscena = true, tengo = suyo.duenos.Count > 0 ? suyo.duenos.Count : 0 };
+            var ficha = new Ficha { nombre = "Cata", ronda = suyo.ronda, quiere = 2, tieneEscena = true, tengo = suyo.duenos.Count > 0 ? suyo.duenos.Count : 0 };
             otro.Enviar(MHola, Encoding.UTF8.GetBytes(JsonUtility.ToJson(ficha)));
             if (!empezado && estado.jugadores.Count == 2 && suyo.jugadores.Count == 2)
             {
@@ -159,7 +187,18 @@ public partial class Juego
                 verCodigo = true;
                 yield return Foto("20-codigo-visible");
                 verCodigo = false;
-                Empezar();
+                Repartir();
+                yield return new WaitForSecondsRealtime(1);
+                var elige = new Ficha { nombre = "Cata", ronda = estado.ronda, tieneEscena = true, quiere = 2 };
+                for (int i = 0; i < 8; i++)
+                {
+                    otro.Enviar(MHola, Encoding.UTF8.GetBytes(JsonUtility.ToJson(elige)));
+                    yield return new WaitForSecondsRealtime(0.4f);
+                }
+                Anotar(estado.reparto.Count > 1 && estado.reparto[1] == otro.MiId ? "OK elegir personaje en linea" : "FALLA elegir personaje");
+                miEleccion = 1; ultimoEnvio = 0;
+                yield return Foto("20b-reparto-en-linea", 2);
+                EmpezarGrabacion();
                 empezado = true;
             }
             if (empezado && suyo.fase == Grabando && suyo.ronda != ronda)
