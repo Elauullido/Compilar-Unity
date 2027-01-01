@@ -1,0 +1,35 @@
+foto 01-carga
+foto 02-menu
+foto 03-menu-claro
+foto 04-unirse
+foto 05-ayuda
+foto 05b-sala-sin-videos
+foto 06-sala
+foto 07-sala-pagina2
+foto 07b-reparto
+foto 08-grabar
+foto 09-cuenta
+foto 10-grabando
+foto 11-revisar
+foto 12-estreno
+OK exportar video 33008346
+foto 15-paquetes-vacio
+foto 16-preparando
+foto 17-paquetes
+OK agregar video: 1 voz (Voz 1: 1 línea)
+foto 17b-grabar-video
+foto 18-estreno-video
+OK video reproducido
+preparado en 0.7 s
+OK zip con subtitulos
+OK separar voces: 2 voces (Voz 1: 3, Voz 2: 2 líneas)
+foto 18b-paquete-importado
+foto 18c-revisar-voces
+OK crear sala en linea
+OK se unio otro jugador
+foto 19-sala-en-linea
+foto 20-codigo-visible
+OK elegir personaje en linea
+foto 20b-reparto-en-linea
+OK ronda en linea completa, lineas recibidas: 3
+FIN
