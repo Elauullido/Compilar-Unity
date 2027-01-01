@@ -1,0 +1,77 @@
+name: Compilar Doblacho
+on:
+  push:
+    branches: [juego-doblacho]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: doblacho
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        plataforma: [Android, StandaloneWindows64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Liberar espacio
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+
+      - uses: game-ci/unity-builder@v6
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: Doblacho
+          targetPlatform: ${{ matrix.plataforma }}
+          buildName: juego
+          versioning: None
+          allowDirtyBuild: true
+          buildMethod: BuildScript.Build
+
+      - name: Recoger el resultado
+        run: |
+          mkdir -p salida
+          sudo cp -r Doblacho/Build/. salida/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.plataforma }}
+          path: salida
+          if-no-files-found: error
+
+  publicar:
+    needs: compilar
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: descargas
+
+      - name: Crear el release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir entrega
+          APK=$(find descargas/Android -name '*.apk' 2>/dev/null | head -n 1)
+          if [ -n "$APK" ]; then cp "$APK" entrega/Doblacho.apk; fi
+          if [ -d descargas/StandaloneWindows64 ]; then
+            (cd descargas/StandaloneWindows64 && zip -qr ../../entrega/Doblacho-windows.zip .)
+          fi
+          [ -n "$(ls entrega)" ] || { echo "::error::No se compilo ninguna version"; exit 1; }
+          zip -qr entrega/Doblacho-proyecto.zip Doblacho
+          # Como pre-release para no cambiar el "ultimo release" que usa compilar.yml
+          gh release create "doblacho-v${{ github.run_number }}" entrega/* --prerelease \
+            --target "${{ github.sha }}" --title "Doblacho ${{ github.run_number }}" \
+            --notes "Android: Doblacho.apk. Windows: Doblacho-windows.zip."
