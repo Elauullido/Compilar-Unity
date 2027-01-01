@@ -93,7 +93,7 @@ public partial class Juego
         {
             if (UI.Boton(R(765, 18, 175, 42), chatActivo ? "Voz: ON" : "Voz: OFF", chatActivo ? UI.Menta : (Color?)null, 19, "mic"))
             {
-                if (!chatActivo && !micro.Encender()) Avisar("No hay microfono o falta el permiso");
+                if (!chatActivo && !micro.Encender()) Avisar("No hay micrófono o falta el permiso");
                 else { chatActivo = !chatActivo; porMandar.Clear(); }
             }
             var hablan = estado.jugadores.Where(j => altavoces.TryGetValue(j.id, out var a) && Time.unscaledTime - a.UltimaVez < 0.6f)
@@ -320,9 +320,9 @@ public partial class Juego
             }
             UI.Forma(R(44, 668, 792, 20), UI.Campo, 10, 3);
             UI.Caja(R(44, 668, 792 * Mathf.Clamp01((reloj - l.inicio) / l.dur), 20), UI.Coral, 10);
-            UI.Forma(R(60, 104, 170, 40), UI.Coral, 20);
-            UI.Circulo(84, 124, 9, Mathf.Repeat(Time.unscaledTime, 1) < 0.6f ? Color.white : UI.Borde);
-            UI.Texto(R(98, 104, 124, 40), "GRABANDO", 22, Color.white, TextAnchor.MiddleLeft, true);
+            UI.Forma(R(545, 20, 170, 40), UI.Coral, 20);
+            UI.Circulo(569, 40, 9, Mathf.Repeat(Time.unscaledTime, 1) < 0.6f ? Color.white : UI.Borde);
+            UI.Texto(R(583, 20, 124, 40), "GRABANDO", 22, Color.white, TextAnchor.MiddleLeft, true);
             return;
         }
         GUI.enabled = paso != Paso.Cuenta;

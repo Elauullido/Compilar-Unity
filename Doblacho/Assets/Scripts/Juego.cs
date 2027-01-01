@@ -65,8 +65,8 @@ public partial class Juego : MonoBehaviour
         UI.Oscuro = PlayerPrefs.GetInt("oscuro", 1) == 1;
         nombre = PlayerPrefs.GetString("nombre", "Jugador" + UnityEngine.Random.Range(10, 100));
 
-        carpetaPaquetes = Path.Combine(Application.persistentDataPath, "paquetes");
-        carpetaExportados = Path.Combine(Application.persistentDataPath, "exportados");
+        carpetaPaquetes = Path.GetFullPath(Path.Combine(Application.persistentDataPath, "paquetes"));
+        carpetaExportados = Path.GetFullPath(Path.Combine(Application.persistentDataPath, "exportados"));
         carpetaTemporal = Path.Combine(Application.temporaryCachePath, "entrada");
         Directory.CreateDirectory(carpetaPaquetes);
         Directory.CreateDirectory(carpetaExportados);
@@ -89,7 +89,7 @@ public partial class Juego : MonoBehaviour
         video.targetTexture = lienzo;
         video.audioOutputMode = VideoAudioOutputMode.AudioSource;
         video.SetTargetAudioSource(0, audioVideo);
-        video.errorReceived += (v, m) => Avisar("No se pudo abrir el video: " + m);
+        video.errorReceived += (v, m) => { Debug.LogWarning(m); Avisar("No se pudo abrir ese video. Prueba con un mp4."); };
 
 #if UNITY_ANDROID
         if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone))
@@ -207,7 +207,7 @@ public partial class Juego : MonoBehaviour
 
     void ActualizarSala()
     {
-        if (sala.Error != null && !sala.Conectada) { var e = sala.Error; SalirSala(); Avisar("Sin conexion: " + e); return; }
+        if (sala.Error != null && !sala.Conectada) { var e = sala.Error; SalirSala(); Avisar("Sin conexión: " + e); return; }
         if (!sala.Conectada)
         {
             if (Time.unscaledTime > limiteConexion) { SalirSala(); Avisar("No se pudo conectar"); }
@@ -236,7 +236,7 @@ public partial class Juego : MonoBehaviour
                     tieneEscena = estado.escena == "" || Actual() != null
                 };
                 sala.Enviar(MHola, Encoding.UTF8.GetBytes(JsonUtility.ToJson(f)));
-                if (yo == null && estado.jugadores.Count >= 8) { SalirSala(); Avisar("La sala esta llena"); return; }
+                if (yo == null && estado.jugadores.Count >= 8) { SalirSala(); Avisar("La sala está llena"); return; }
             }
             // reenvia lo mio por si a alguien no le llego
             if (estado.fase == Grabando && estado.jugadores.Any(j => j.tengo < estado.duenos.Count) && Time.unscaledTime - ultimoReenvio > 8)
@@ -247,7 +247,7 @@ public partial class Juego : MonoBehaviour
             }
         }
         if (porReenviar.Count > 0) { MandarLinea(porReenviar[0]); porReenviar.RemoveAt(0); }
-        if (!anfitrion && Time.unscaledTime - ultimoEstado > 15) { SalirSala(); Avisar("No se encontro la sala o el anfitrion se fue"); }
+        if (!anfitrion && Time.unscaledTime - ultimoEstado > 15) { SalirSala(); Avisar("No se encontró la sala o el anfitrión se fue"); }
     }
     float ultimoReenvio;
 
@@ -290,7 +290,7 @@ public partial class Juego : MonoBehaviour
         else if (m.tipo == MChao)
         {
             if (anfitrion) estado.jugadores.RemoveAll(j => j.id == m.de);
-            else if (estado.jugadores.Count > 0 && estado.jugadores[0].id == m.de) { SalirSala(); Avisar("El anfitrion cerro la sala"); }
+            else if (estado.jugadores.Count > 0 && estado.jugadores[0].id == m.de) { SalirSala(); Avisar("El anfitrión cerró la sala"); }
         }
     }
 

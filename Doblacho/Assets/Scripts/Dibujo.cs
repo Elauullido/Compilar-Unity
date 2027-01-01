@@ -132,7 +132,7 @@ public static class Dibujo
             y += Mathf.Sin(t * 2 + i * 2) * 3 * k;
             if (yo && gesto == 1) y -= Mathf.Abs(Mathf.Sin(t * 8)) * 45 * k;
             if (yo && gesto == 2) x += Mathf.Sin(t * 45) * 7 * k;
-            if (yo && gesto == 3) tam = k * 1.2f;
+            if (yo && gesto == 3) tam = k * 1.1f;
             if (yo && gesto == 4) mira = -mira;
             Mono(x, y, tam, i, mira, yo ? boca : 0, t, yo);
             if (r.height > 250)

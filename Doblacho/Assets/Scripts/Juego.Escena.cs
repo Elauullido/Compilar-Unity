@@ -144,7 +144,7 @@ public partial class Juego
 
     void Grabar()
     {
-        if (!micro.Encender()) { Avisar("No hay microfono o falta el permiso"); return; }
+        if (!micro.Encender()) { Avisar("No hay micrófono o falta el permiso"); return; }
         DetenerEscena();
         paso = Paso.Cuenta;
         cuenta = 3;
@@ -229,6 +229,6 @@ public partial class Juego
         foreach (var a in altavoces.Values) a.Volumen = 1;
         exportando = false;
         if (completo) Archivos.Guardar(this, ruta, ok => Avisar(ok ? "Video guardado" : "Video en: " + ruta));
-        else { if (File.Exists(ruta)) File.Delete(ruta); Avisar("Exportacion cancelada"); }
+        else { if (File.Exists(ruta)) File.Delete(ruta); Avisar("Exportación cancelada"); }
     }
 }
