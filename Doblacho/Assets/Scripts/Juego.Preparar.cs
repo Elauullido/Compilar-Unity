@@ -186,8 +186,8 @@ public partial class Juego
 
     static string Resumen(Escena e)
     {
-        var partes_ = e.personajes.Select((n, i) => n + " " + e.lineas.Count(l => l.quien == i)).ToArray();
-        return (e.personajes.Count == 1 ? "1 voz" : e.personajes.Count + " voces") + " (" + string.Join(", ", partes_) + " líneas)";
+        var partes_ = e.personajes.Select((n, i) => n + ": " + e.lineas.Count(l => l.quien == i)).ToArray();
+        return (e.personajes.Count == 1 ? "1 voz" : e.personajes.Count + " voces") + " (" + string.Join(", ", partes_) + (e.lineas.Count == 1 ? " línea)" : " líneas)");
     }
 
     // Copia un video al paquete y lo deja preparandose solo

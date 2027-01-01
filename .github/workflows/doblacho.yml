@@ -80,6 +80,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - run: choco install ffmpeg -y --no-progress
       - name: Leer el audio de un mp4
         shell: pwsh
         run: |
