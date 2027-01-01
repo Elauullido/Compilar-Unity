@@ -9,6 +9,7 @@ public partial class Juego
     float escala = 1;
     Vector2 margen;
     int pagina;
+    string preparado = "";
     bool verCodigo;
     Texture2D imgPortada, imgLogo, imgMascota;
     float finCarga = 2.8f;
@@ -282,6 +283,7 @@ public partial class Juego
     // Cada quien elige su personaje
     void FaseReparto(Escena e)
     {
+        preparado = "";
         UI.Rotulo(R(0, 84, 1280, 54), local ? "Toca un personaje para cambiar quién lo hace" : "Elige tu personaje", 38, UI.Sol);
         UI.Texto(R(0, 140, 1280, 30), e.titulo, 22, UI.Oscuro ? UI.Suave : UI.Tinta);
         int n = Mathf.Min(e.personajes.Count, estado.reparto.Count);
@@ -370,6 +372,13 @@ public partial class Juego
         var l = e.lineas[miLinea];
         float t = sonando != null ? reloj : l.inicio + 0.05f;
         Escenario(escenario, e, t, false);
+        // deja el video listo en el primer cuadro de la linea
+        string cual = e.id + "/" + miLinea;
+        if (e.EsVideo && sonando == null && paso == Paso.Esperando && preparado != cual)
+        {
+            preparado = cual;
+            StartCoroutine(AbrirVideo(e, l.inicio, false));
+        }
 
         int indice = estado.jugadores.FindIndex(j => j.id == estado.duenos[miLinea]);
         if (indice >= 0) UI.Avatar(122, 140, 34, estado.jugadores[indice].nombre, indice);
