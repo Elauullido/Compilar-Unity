@@ -65,6 +65,12 @@ public partial class Juego
         pantalla = Pantalla.Ajustes;
         yield return Foto("05-ayuda");
 
+        sinEjemplos = true;
+        CrearLocal();
+        yield return Foto("05b-sala-sin-videos");
+        SalirSala();
+        sinEjemplos = false;
+
         CrearLocal();
         foreach (var n in new[] { "Cata", "Beto" }) estado.jugadores.Add(new Jugador { id = estado.jugadores.Count + 1, nombre = n });
         yield return Foto("06-sala");

@@ -228,7 +228,7 @@ public partial class Juego
         {
             var e = Actual();
             UI.Rotulo(R(420, 84, 830, 50), estado.titulo, 34, UI.Sol);
-            if (e == null) { UI.Panel(R(460, 260, 750, 150)); UI.Texto(R(490, 260, 690, 150), "Te falta este paquete. Pídele el .zip al anfitrión e impórtalo en Mis videos.", 26, UI.Coral); }
+            if (e == null) { UI.Panel(R(460, 260, 750, 150)); UI.Texto(R(490, 260, 690, 150), estado.escena == "" ? "El anfitrión todavía no elige un video." : "Te falta este paquete. Pídele el .zip al anfitrión e impórtalo en Mis videos.", 26, UI.Coral); }
             else
             {
                 var marco = R(450, 150, 790, 444);
@@ -245,6 +245,14 @@ public partial class Juego
         // Elegir escena
         UI.Rotulo(R(420, 82, 830, 48), "Elige la escena", 36, UI.Sol);
         var todas = TodasLasEscenas();
+        if (todas.Count == 0)
+        {
+            UI.Panel(R(460, 230, 750, 260));
+            UI.Texto(R(490, 250, 690, 130), "Todavía no hay videos. Importa un .zip o agrega un video para empezar.", 28, UI.Tinta);
+            if (UI.Boton(R(635, 390, 400, 66), "Mis videos", UI.Coral, 34)) { SalirSala(); pantalla = Pantalla.Paquetes; }
+            return;
+        }
+        if (estado.escena == "") { estado.escena = todas[0].id; estado.titulo = todas[0].titulo; ultimoEnvio = 0; }
         int paginas = (todas.Count + 5) / 6;
         pagina = Mathf.Clamp(pagina, 0, paginas - 1);
         for (int k = 0; k < 6 && pagina * 6 + k < todas.Count; k++)

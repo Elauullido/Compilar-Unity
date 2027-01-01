@@ -16,6 +16,7 @@ Al actualizar en Android puede pedir desinstalar la versión anterior (se borran
 - En el .srt, si escribes `Nombre: texto`, ese es el personaje. Sin nombres se alternan dos voces.
 - Un video largo se parte en escenas de hasta 8 líneas.
 - Sin .srt: al importar, el juego lee el audio en segundo plano (sin reproducir el video), separa las voces y cuenta las líneas de cada una. En Mis videos > Revisar voces puedes corregir la cantidad de voces, cambiar quién dice cada línea y escribir el texto. La separación es aproximada y falla más con música de fondo.
+- El juego no trae escenas: se juega con tus videos.
 - Paquetes y videos > Nueva escena con video: elige un mp4, marca Inicio y Fin de cada línea, asigna personaje y guarda.
 - "Compartir .zip" crea el paquete. Tus amigos usan "Importar paquete .zip".
 - Un paquete es un zip con pack.json y los videos, sin carpetas.

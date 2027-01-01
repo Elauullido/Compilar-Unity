@@ -171,11 +171,12 @@ public partial class Juego : MonoBehaviour
         if (p.escenas.Count > 0) File.WriteAllText(Path.Combine(carpeta, "pack.json"), JsonUtility.ToJson(p));
     }
 
-    // Con videos propios se muestran solo esos; si no hay ninguno, los ejemplos
+    // Solo los videos del usuario (las escenas de ejemplo quedan para las pruebas automaticas)
+    bool sinEjemplos;
     List<Escena> TodasLasEscenas()
     {
         var mias = paquetes.SelectMany(p => p.escenas).Where(e => e.lineas.Count > 0).ToList();
-        return mias.Count > 0 ? mias : Escenas.Incluidas;
+        return mias.Count > 0 || carpetaFotos == null || sinEjemplos ? mias : Escenas.Incluidas;
     }
 
     Escena Actual() => TodasLasEscenas().FirstOrDefault(e => e.id == estado.escena &&
@@ -188,8 +189,8 @@ public partial class Juego : MonoBehaviour
     {
         SalirSala();
         local = anfitrion = true;
-        var primera = TodasLasEscenas()[0];
-        estado = new Estado { escena = primera.id, titulo = primera.titulo };
+        var primera = TodasLasEscenas().FirstOrDefault();
+        estado = new Estado { escena = primera?.id ?? "", titulo = primera?.titulo ?? "" };
         estado.jugadores.Add(new Jugador { id = 1, nombre = nombre });
         pantalla = Pantalla.Sala;
     }
@@ -203,7 +204,8 @@ public partial class Juego : MonoBehaviour
         anfitrion = crear;
         sala = new Sala();
         estado = new Estado();
-        if (crear) { var primera = TodasLasEscenas()[0]; estado.escena = primera.id; estado.titulo = primera.titulo; }
+        var inicial = crear ? TodasLasEscenas().FirstOrDefault() : null;
+        if (inicial != null) { estado.escena = inicial.id; estado.titulo = inicial.titulo; }
         sala.Conectar(crear ? "" : codigo);
         limiteConexion = Time.unscaledTime + 25;
         ultimoEstado = 0;
