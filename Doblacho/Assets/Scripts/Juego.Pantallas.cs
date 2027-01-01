@@ -42,6 +42,7 @@ public partial class Juego
 
         if (pantalla != pantallaAnterior) { pantallaAnterior = pantalla; cambioPantalla = Time.unscaledTime; }
         BarraSuperior();
+        AvisoPreparando();
 
         switch (pantalla)
         {

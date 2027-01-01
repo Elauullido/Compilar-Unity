@@ -37,15 +37,24 @@ jobs:
       - name: Abrir el juego y sacar capturas
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb libgl1-mesa-dri ffmpeg pulseaudio pulseaudio-utils >/dev/null
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri ffmpeg flite pulseaudio pulseaudio-utils >/dev/null
           pulseaudio -D --exit-idle-time=-1 || true
           pactl load-module module-null-sink || true
           ffmpeg -loglevel error -f lavfi -i testsrc2=size=640x360:rate=24 -f lavfi -i sine=frequency=330 -t 7 -c:v libvpx -c:a libvorbis "$RUNNER_TEMP/prueba.webm"
           mkdir -p fotos zip
           cp "$RUNNER_TEMP/prueba.webm" zip/dialogo.webm
           printf '1\n00:00:00,500 --> 00:00:01,800\nAna: Primera prueba\n\n2\n00:00:02,200 --> 00:00:03,600\nBeto: Segunda prueba\n\n3\n00:00:04,000 --> 00:00:05,500\nAna: Tercera prueba\n' > zip/dialogo.srt
-          # tres pitidos separados por silencio, para probar la deteccion de voces
-          ffmpeg -loglevel error -f lavfi -i testsrc2=size=640x360:rate=24 -f lavfi -i "aevalsrc=0.5*sin(2*PI*300*t)*(between(t\,0.5\,1.5)+between(t\,2.5\,3.5)+between(t\,4.5\,5.5))" -t 7 -c:v libvpx -c:a libvorbis zip/voces.webm
+          # dos voces distintas y cinco frases, para probar la separacion de voces
+          frases=("Where are you going with that box today" "I told you it was a terrible idea from the start" "Please wait a minute, we can talk about this" "Nobody ever listens to what I have to say" "The train leaves at seven, so hurry up")
+          voces=(rms slt rms slt rms)
+          head -c 16000 /dev/zero > voces.raw
+          for i in 0 1 2 3 4; do
+            flite -voice ${voces[$i]} -t "${frases[$i]}" -o frase.wav
+            ffmpeg -loglevel error -y -i frase.wav -ar 16000 -ac 1 -f s16le frase.raw
+            cat frase.raw >> voces.raw
+            head -c 19200 /dev/zero >> voces.raw
+          done
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=640x360:rate=24 -f s16le -ar 16000 -ac 1 -i voces.raw -shortest -c:v libvpx -c:a libvorbis zip/voces.webm
           (cd zip && zip -q ../prueba.zip *)
           sudo chmod -R a+rwX Doblacho/Build
           timeout 500 xvfb-run -a -s "-screen 0 1280x720x24" Doblacho/Build/Doblacho.x86_64 \
@@ -65,6 +74,50 @@ jobs:
           git add .
           git commit -qm "Capturas de la compilacion ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:capturas-doblacho
+
+  audio-windows:
+    # Comprueba la lectura de audio de Windows (Media Foundation)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Leer el audio de un mp4
+        shell: pwsh
+        run: |
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=320x240:rate=24 -f lavfi -i sine=frequency=330 -t 4 -c:v libx264 -pix_fmt yuv420p -c:a aac -ac 2 -ar 44100 prueba.mp4
+          Add-Type -Path Doblacho/Assets/Scripts/Core/AudioWindows.cs
+          $a = [AudioWindows]::Leer("$PWD\prueba.mp4")
+          $pico = ($a | Measure-Object -Maximum).Maximum
+          Write-Host "muestras $($a.Length) pico $pico"
+          if ($a.Length -lt 60000 -or $a.Length -gt 70000 -or $pico -lt 0.05) { throw "audio mal leido" }
+
+  audio-android:
+    # Comprueba la lectura de audio de Android en un emulador
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar el lector
+        run: |
+          mkdir -p t/clases
+          printf 'public class Prueba { public static void main(String[] a) throws Exception { com.elauullido.doblacho.Audio.leer(a[0], a[1]); System.out.println("LEIDO " + new java.io.File(a[1]).length()); System.exit(0); } }\n' > t/Prueba.java
+          SDK=$ANDROID_HOME
+          javac -source 8 -target 8 -cp "$(ls -d $SDK/platforms/android-*/android.jar | sort -V | tail -1)" -d t/clases Doblacho/Assets/Plugins/Android/Audio.java t/Prueba.java
+          "$(ls -d $SDK/build-tools/*/d8 | sort -V | tail -1)" --output t/prueba.jar $(find t/clases -name '*.class')
+          ffmpeg -version >/dev/null 2>&1 || sudo apt-get install -y -qq ffmpeg
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=320x240:rate=24 -f lavfi -i sine=frequency=330 -t 4 -c:v libx264 -pix_fmt yuv420p -c:a aac -ac 2 -ar 44100 t/prueba.mp4
+      - name: Permitir KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          script: |
+            adb push t/prueba.jar t/prueba.mp4 /data/local/tmp/
+            adb shell "CLASSPATH=/data/local/tmp/prueba.jar app_process / Prueba /data/local/tmp/prueba.mp4 /data/local/tmp/a.raw" | tee salida.txt
+            grep -E "LEIDO 1[23][0-9]{4}" salida.txt
 
   compilar:
     needs: capturas

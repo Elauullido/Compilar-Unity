@@ -23,17 +23,7 @@ public partial class Juego
     int pruebaLinea;
     int efecto;
 
-    bool exportando, midiendo;
-
-    // Anota el volumen del video original mientras suena (para dibujar la onda)
-    void Medir(Escena e)
-    {
-        var a = captura.Sacar();
-        int i = (int)(((float)video.time - e.desde) * 20);
-        if (a.Length == 0 || i < 0 || i > 12000) return;
-        while (e.onda.Count <= i) e.onda.Add(e.onda.Count > 0 && i - e.onda.Count < 4 ? Sonido.Volumen(a, 0, a.Length) : 0);
-        e.onda[i] = Sonido.Volumen(a, 0, a.Length);
-    }
+    bool exportando;
 
     bool Toma(int i, out float[] a)
     {
@@ -92,12 +82,6 @@ public partial class Juego
 
     void ActualizarEscena()
     {
-        bool medir = !exportando && sonando != null && sonando.EsVideo && !preparando && paso == Paso.Guia;
-        if (medir && !midiendo) captura.Empezar();
-        if (medir) Medir(sonando);
-        else if (midiendo) captura.Parar();
-        midiendo = medir;
-
         if (sonando == null || preparando) { audioVideo.mute = false; return; }
         reloj += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
         bool callar = paso == Paso.Grabando;

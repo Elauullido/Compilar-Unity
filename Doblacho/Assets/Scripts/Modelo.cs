@@ -4,6 +4,7 @@ using System.Collections.Generic;
 [Serializable] public class Linea
 {
     public int quien; public float inicio, dur; public string texto = ""; public int gesto, ruido;
+    public List<float> huella = new List<float>(); // como suena la voz original
 }
 
 [Serializable] public class Escena

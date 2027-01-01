@@ -101,26 +101,19 @@ public partial class Juego
         var prueba = Argumento("-video");
         if (prueba != null && File.Exists(prueba))
         {
-            AbrirEditor(prueba);
-            yield return new WaitForSecondsRealtime(3);
-            borrador.lineas.Add(new Linea { quien = 0, inicio = 0.5f, dur = 2, texto = "Una línea de prueba" });
-            borrador.lineas.Add(new Linea { quien = 1, inicio = 3, dur = 2, texto = "Y la respuesta" });
-            marcaInicio = 5.2f; marcaFin = 5.9f;
-            yield return Foto("16-editor");
-            GuardarEscena();
+            AgregarVideo(prueba);
+            yield return Foto("16-preparando", 0.05f);
+            yield return EsperarCola();
             yield return Foto("17-paquetes");
-            var mia = paquetes.SelectMany(p => p.escenas).FirstOrDefault();
-            Anotar(mia == null ? "FALLA guardar escena" : "OK guardar escena");
+            var mia = paquetes.SelectMany(p => p.escenas).FirstOrDefault(x => x.lineas.Count > 0);
+            Anotar(mia == null ? "FALLA agregar video" : "OK agregar video: " + Resumen(mia));
             if (mia != null)
             {
                 CrearLocal();
                 estado.escena = mia.id; estado.titulo = mia.titulo;
                 Repartir();
                 EmpezarGrabacion();
-                yield return Foto("17b-grabar-video");
-                Reproducir(mia, mia.lineas[0].inicio, mia.lineas[0].inicio + mia.lineas[0].dur, false); paso = Paso.Guia;
-                yield return Foto("17c-onda-original", 2.4f);
-                paso = Paso.Esperando;
+                yield return Foto("17b-grabar-video", 2);
                 for (int i = 0; i < mia.lineas.Count; i++) tomas[i] = Voz(1.5f);
                 yield return Foto("18-estreno-video", 2.5f);
                 Anotar(video.isPrepared ? "OK video reproducido" : "FALLA video");
@@ -133,21 +126,22 @@ public partial class Juego
         {
             PaqueteZip.Importar(zip, carpetaPaquetes);
             CargarPaquetes();
+            float inicio = Time.realtimeSinceStartup;
+            PrepararPendientes();
+            yield return EsperarCola();
+            Anotar("preparado en " + (Time.realtimeSinceStartup - inicio).ToString("0.0") + " s");
             var todas = paquetes.SelectMany(p => p.escenas).ToList();
             var conSrt = todas.FirstOrDefault(x => x.titulo == "dialogo");
-            Anotar(conSrt != null && conSrt.lineas.Count == 3 && conSrt.personajes.Count == 2 ? "OK zip con subtitulos" : "FALLA zip con subtitulos");
+            Anotar(conSrt != null && conSrt.lineas.Count == 3 && conSrt.personajes.Count == 2 && conSrt.onda.Count > 0 ? "OK zip con subtitulos" : "FALLA zip con subtitulos");
             var sinSrt = todas.FirstOrDefault(x => x.titulo == "voces");
             var suyo = paquetes.FirstOrDefault(p => p.escenas.Contains(sinSrt));
             if (sinSrt != null)
             {
+                Anotar((sinSrt.personajes.Count == 2 && sinSrt.lineas.Count == 5 ? "OK" : "FALLA") + " separar voces: " + Resumen(sinSrt));
                 pantalla = Pantalla.Paquetes;
                 yield return Foto("18b-paquete-importado");
                 EditarEscena(suyo, sinSrt);
-                yield return new WaitForSecondsRealtime(3);
-                var editando = borrador;
-                yield return Detectar(editando);
-                Anotar(editando.lineas.Count == 3 ? "OK detectar voces" : "FALLA detectar voces: " + editando.lineas.Count);
-                yield return Foto("18c-voces-detectadas");
+                yield return Foto("18c-revisar-voces", 2);
                 CerrarEditor();
             }
             else Anotar("FALLA zip sin subtitulos");
@@ -158,6 +152,11 @@ public partial class Juego
         yield return PruebaEnLinea();
         Anotar("FIN");
         Application.Quit();
+    }
+
+    IEnumerator EsperarCola()
+    {
+        for (float t = 0; t < 60 && preparandoAudio; t += 0.2f) yield return new WaitForSecondsRealtime(0.2f);
     }
 
     IEnumerator PruebaEnLinea()

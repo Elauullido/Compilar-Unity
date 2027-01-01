@@ -98,6 +98,7 @@ public partial class Juego : MonoBehaviour
 #endif
         CargarArte();
         CargarPaquetes();
+        PrepararPendientes();
         IniciarCapturas();
     }
 
