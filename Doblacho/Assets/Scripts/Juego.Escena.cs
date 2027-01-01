@@ -133,9 +133,12 @@ public partial class Juego
         if (linea >= 0)
         {
             var l = e.lineas[linea];
-            var s = new Rect(r.x + 30, r.y + 8, r.width - 60, 62);
-            UI.Caja(s, new Color(0, 0, 0, 0.65f), 12);
-            UI.Texto(s, e.personajes[l.quien] + ": " + l.texto, 22, Color.white);
+            var g = new Rect(r.x + r.width * 0.07f, r.y + 14, r.width * 0.86f, r.height * 0.15f);
+            UI.Forma(g, UI.Blanco, 22);
+            UI.Texto(new Rect(g.x + 14, g.y, g.width - 28, g.height), l.texto, Mathf.RoundToInt(r.height / 19), UI.Borde, TextAnchor.MiddleCenter);
+            var quien = new Rect(g.x + 20, g.yMax - 8, 190, 30);
+            UI.Forma(quien, UI.Sol, 14, 3);
+            UI.Texto(quien, e.personajes[l.quien], 19, UI.Borde, TextAnchor.MiddleCenter, true);
         }
     }
 

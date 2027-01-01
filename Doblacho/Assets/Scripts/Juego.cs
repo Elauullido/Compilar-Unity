@@ -95,7 +95,9 @@ public partial class Juego : MonoBehaviour
         if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone))
             UnityEngine.Android.Permission.RequestUserPermission(UnityEngine.Android.Permission.Microphone);
 #endif
+        CargarArte();
         CargarPaquetes();
+        IniciarCapturas();
     }
 
     void Avisar(string t) { aviso = t; avisoHasta = Time.unscaledTime + 5; }
@@ -175,6 +177,12 @@ public partial class Juego : MonoBehaviour
     void Update()
     {
         var voz = micro.Leer();
+        if (Time.unscaledTime - ultimaOnda > 0.05f)
+        {
+            ultimaOnda = Time.unscaledTime;
+            Array.Copy(onda, 1, onda, 0, onda.Length - 1);
+            onda[onda.Length - 1] = micro.Nivel;
+        }
         if (voz != null && chatActivo && !micro.Grabando && sala != null && !exportando)
         {
             porMandar.AddRange(voz);

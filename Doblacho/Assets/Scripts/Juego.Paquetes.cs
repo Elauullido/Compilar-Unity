@@ -14,23 +14,27 @@ public partial class Juego
 
     void PantallaPaquetes()
     {
-        if (UI.Boton(R(30, 85, 390, 60), "Nueva escena con video", UI.Acento)) ElegirVideo();
-        if (UI.Boton(R(445, 85, 390, 60), "Importar paquete .zip", UI.Acento2)) ImportarPaquete();
-        UI.Texto(R(860, 85, 390, 60), "Incluidas: " + Escenas.Incluidas.Count + " escenas", 20, UI.Suave);
+        if (UI.Boton(R(30, 85, 390, 60), "Nueva escena con video", UI.Coral)) ElegirVideo();
+        if (UI.Boton(R(445, 85, 390, 60), "Importar paquete .zip", UI.Menta)) ImportarPaquete();
+        UI.Rotulo(R(860, 85, 390, 60), Escenas.Incluidas.Count + " escenas incluidas", 24, UI.Blanco, TextAnchor.MiddleCenter, 2);
 
         if (paquetes.Count == 0)
-            UI.Texto(R(140, 300, 1000, 120), "Todavia no tienes paquetes. Crea una escena con un video tuyo (mp4) o importa un .zip que te pasen.", 26, UI.Suave);
+        {
+            UI.Panel(R(240, 230, 800, 360));
+            GUI.DrawTexture(R(540, 245, 200, 200), imgMascota, ScaleMode.ScaleToFit);
+            UI.Texto(R(270, 450, 740, 120), "Todavía no tienes paquetes. Crea una escena con un video tuyo (mp4) o importa un .zip que te pasen.", 26, UI.Tinta);
+        }
         pagina = Mathf.Clamp(pagina, 0, Math.Max(0, (paquetes.Count - 1) / 5));
         for (int k = 0; k < 5 && pagina * 5 + k < paquetes.Count; k++)
         {
             var p = paquetes[pagina * 5 + k];
             float y = 165 + k * 90;
             var carpeta = Path.Combine(carpetaPaquetes, p.nombre);
-            UI.Caja(R(30, y, 1220, 78), UI.Tarjeta, 18);
+            UI.Panel(R(30, y, 1220, 74), null, 18);
             UI.Texto(R(60, y, 620, 78), p.nombre + "  -  " + p.escenas.Count + " video(s)", 26, UI.Tinta, TextAnchor.MiddleLeft, true);
             if (UI.Boton(R(700, y + 13, 170, 52), "Agregar video", null, 18)) { nombrePaquete = p.nombre; ElegirVideo(); }
             if (UI.Boton(R(885, y + 13, 170, 52), "Compartir .zip", null, 18)) CompartirPaquete(p);
-            if (UI.Boton(R(1070, y + 13, 160, 52), borrarPendiente == p.nombre ? "Seguro?" : "Borrar", borrarPendiente == p.nombre ? UI.Acento : (Color?)null, 18))
+            if (UI.Boton(R(1070, y + 13, 160, 52), borrarPendiente == p.nombre ? "Seguro?" : "Borrar", borrarPendiente == p.nombre ? UI.Coral : (Color?)null, 18))
             {
                 if (borrarPendiente != p.nombre) { borrarPendiente = p.nombre; continue; }
                 borrarPendiente = "";
@@ -83,18 +87,23 @@ public partial class Juego
         {
             if (ruta == "") return;
             if (!PaqueteZip.EsVideo(ruta)) { Avisar("Usa un video mp4, webm, mov o m4v"); return; }
-            rutaVideo = ruta;
-            borrador = new Escena
-            {
-                id = Guid.NewGuid().ToString("N"), titulo = "Mi escena",
-                video = Path.GetFileName(ruta), carpeta = Path.GetDirectoryName(ruta)
-            };
-            borrador.personajes.AddRange(new[] { "Personaje 1", "Personaje 2" });
-            marcaInicio = marcaFin = -1; textoLinea = ""; personaje = 0; paginaLineas = 0;
-            video.Stop(); video.url = "";
-            pantalla = Pantalla.Editor;
-            StartCoroutine(AbrirVideo(borrador, 0, false));
+            AbrirEditor(ruta);
         });
+    }
+
+    void AbrirEditor(string ruta)
+    {
+        rutaVideo = ruta;
+        borrador = new Escena
+        {
+            id = Guid.NewGuid().ToString("N"), titulo = "Mi escena",
+            video = Path.GetFileName(ruta), carpeta = Path.GetDirectoryName(ruta)
+        };
+        borrador.personajes.AddRange(new[] { "Personaje 1", "Personaje 2" });
+        marcaInicio = marcaFin = -1; textoLinea = ""; personaje = 0; paginaLineas = 0;
+        video.Stop(); video.url = "";
+        pantalla = Pantalla.Editor;
+        StartCoroutine(AbrirVideo(borrador, 0, false));
     }
 
     void CerrarEditor()
@@ -110,17 +119,20 @@ public partial class Juego
         if (borrador == null) return;
         var e = borrador;
         var pantallaVideo = R(30, 80, 640, 360);
-        UI.Caja(pantallaVideo, Color.black);
+        UI.Panel(R(20, 448, 660, 150), null, 18);
+        UI.Panel(R(690, 70, 575, 485), null, 18);
+        UI.Panel(R(20, 608, 1245, 102), null, 18);
+        UI.Panel(pantallaVideo, Color.black, 6);
         if (video.isPrepared) GUI.DrawTexture(pantallaVideo, lienzo, ScaleMode.ScaleToFit, false);
         else UI.Texto(pantallaVideo, "Cargando video...", 24, Color.white);
 
         float largo = video.isPrepared ? (float)video.length : 0, ahora = video.isPrepared ? Mathf.Max(0, (float)video.time) : 0;
-        UI.Texto(R(30, 445, 640, 30), ahora.ToString("0.0") + " / " + largo.ToString("0.0") + " s", 20, UI.Suave);
+        UI.Rotulo(R(30, 445, 640, 30), ahora.ToString("0.0") + " / " + largo.ToString("0.0") + " s", 22, UI.Blanco);
         UI.Caja(R(30, 482, 640, 26), UI.Campo, 13);
         if (largo > 0)
         {
-            foreach (var l in e.lineas) UI.Caja(R(30 + 640 * l.inicio / largo, 482, 640 * l.dur / largo, 26), UI.Acento2);
-            UI.Caja(R(28 + 640 * Mathf.Clamp01(ahora / largo), 476, 6, 38), UI.Acento);
+            foreach (var l in e.lineas) UI.Caja(R(30 + 640 * l.inicio / largo, 482, 640 * l.dur / largo, 26), UI.Menta);
+            UI.Caja(R(28 + 640 * Mathf.Clamp01(ahora / largo), 476, 6, 38), UI.Coral);
             var barra = R(30, 470, 640, 50);
             if (GUI.Button(barra, GUIContent.none, GUIStyle.none)) video.time = (Event.current.mousePosition.x - 30) / 640 * largo;
         }
@@ -128,8 +140,8 @@ public partial class Juego
         if (UI.Boton(R(30, 525, 150, 52), video.isPlaying ? "Pausa" : "Play")) { if (video.isPlaying) video.Pause(); else video.Play(); }
         if (UI.Boton(R(190, 525, 100, 52), "-0.5")) video.time = Mathf.Max(0, ahora - 0.5f);
         if (UI.Boton(R(300, 525, 100, 52), "+0.5")) video.time = Mathf.Min(largo, ahora + 0.5f);
-        if (UI.Boton(R(410, 525, 125, 52), "Inicio", UI.Acento2)) { marcaInicio = ahora; marcaFin = -1; }
-        if (UI.Boton(R(545, 525, 125, 52), "Fin", UI.Acento)) marcaFin = ahora;
+        if (UI.Boton(R(410, 525, 125, 52), "Inicio", UI.Menta)) { marcaInicio = ahora; marcaFin = -1; }
+        if (UI.Boton(R(545, 525, 125, 52), "Fin", UI.Coral)) marcaFin = ahora;
         GUI.enabled = true;
         UI.Texto(R(30, 582, 640, 30), "Linea marcada: " + (marcaInicio < 0 ? "-" : marcaInicio.ToString("0.0")) + " a " +
             (marcaFin < 0 ? "-" : marcaFin.ToString("0.0")), 20, UI.Tinta);
@@ -140,12 +152,12 @@ public partial class Juego
         {
             float x = 700 + i * 140;
             e.personajes[i] = UI.Entrada(R(x, 80, 132, 42), e.personajes[i], 14, 18);
-            if (UI.Boton(R(x, 128, 132, 40), personaje == i ? "Habla" : "Elegir", personaje == i ? UI.Acento2 : (Color?)null, 18)) personaje = i;
+            if (UI.Boton(R(x, 128, 132, 40), personaje == i ? "Habla" : "Elegir", personaje == i ? UI.Menta : (Color?)null, 18)) personaje = i;
         }
         if (n < 4 && UI.Boton(R(700, 176, 200, 36), "+ Personaje", null, 16)) e.personajes.Add("Personaje " + (n + 1));
         textoLinea = UI.Entrada(R(700, 222, 550, 50), textoLinea, 90, 20);
         GUI.enabled = marcaInicio >= 0 && marcaFin - marcaInicio >= 0.5f && marcaFin - marcaInicio <= 30;
-        if (UI.Boton(R(700, 280, 550, 50), "Agregar linea (0.5 a 30 s)", UI.Acento2, 20))
+        if (UI.Boton(R(700, 280, 550, 50), "Agregar linea (0.5 a 30 s)", UI.Menta, 20))
         {
             e.lineas.Add(new Linea { quien = personaje, inicio = marcaInicio, dur = marcaFin - marcaInicio, texto = textoLinea });
             e.lineas.Sort((a, b) => a.inicio.CompareTo(b.inicio));
@@ -170,7 +182,7 @@ public partial class Juego
         UI.Texto(R(520, 625, 130, 36), "Paquete", 20, UI.Suave);
         nombrePaquete = UI.Entrada(R(650, 620, 300, 48), nombrePaquete, 40, 20);
         GUI.enabled = e.lineas.Count > 0;
-        if (UI.Boton(R(980, 614, 270, 60), "Guardar escena", UI.Acento)) GuardarEscena();
+        if (UI.Boton(R(980, 614, 270, 60), "Guardar escena", UI.Coral)) GuardarEscena();
         GUI.enabled = true;
     }
 

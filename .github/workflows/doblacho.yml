@@ -12,7 +12,58 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  capturas:
+    # Abre el juego en una pantalla virtual, prueba una sala en linea y guarda capturas
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Liberar espacio
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+
+      - uses: game-ci/unity-builder@v6
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: Doblacho
+          targetPlatform: StandaloneLinux64
+          buildName: juego
+          versioning: None
+          allowDirtyBuild: true
+          buildMethod: BuildScript.Build
+
+      - name: Abrir el juego y sacar capturas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri ffmpeg pulseaudio pulseaudio-utils >/dev/null
+          pulseaudio -D --exit-idle-time=-1 || true
+          pactl load-module module-null-sink || true
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=640x360:rate=24 -f lavfi -i sine=frequency=330 -t 7 -c:v libvpx -c:a libvorbis "$RUNNER_TEMP/prueba.webm"
+          mkdir -p fotos
+          sudo chmod -R a+rwX Doblacho/Build
+          timeout 400 xvfb-run -a -s "-screen 0 1280x720x24" Doblacho/Build/Doblacho.x86_64 \
+            -force-glcore -screen-fullscreen 0 -screen-width 1280 -screen-height 720 \
+            -capturas "$PWD/fotos" -video "$RUNNER_TEMP/prueba.webm" -logFile "$PWD/fotos/juego.log" || echo "salida $?"
+          if [ -f fotos/doblaje.avi ]; then ffmpeg -loglevel error -ss 3 -i fotos/doblaje.avi -frames:v 1 fotos/21-video-exportado.png || true; rm fotos/doblaje.avi; fi
+          cat fotos/informe.txt || echo "sin informe"
+
+      - name: Subir las capturas a la rama capturas-doblacho
+        if: always()
+        run: |
+          [ -d fotos ] || exit 0
+          cd fotos
+          git init -q
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add .
+          git commit -qm "Capturas de la compilacion ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:capturas-doblacho
+
   compilar:
+    needs: capturas
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

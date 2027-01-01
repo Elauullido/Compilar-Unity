@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using UnityEngine;
 
@@ -9,34 +8,39 @@ public partial class Juego
 {
     float escala = 1;
     Vector2 margen;
-    int pagina;
+    int pagina, votante;
+    bool verCodigo;
+    Texture2D imgPortada, imgLogo, imgMascota;
+    float finCarga = 2.8f;
+    readonly float[] onda = new float[48];
+    float ultimaOnda, cambioPantalla;
+    Pantalla pantallaAnterior;
+
+    static readonly string[] Frases = { "¡Acción!", "¿Aló? ¿Aló?", "Con sentimiento, po", "Otra toma...", "¡Más fuerte!", "Esto va al Oscar" };
 
     Rect APantalla(Rect r) => new Rect(margen.x + r.x * escala, margen.y + r.y * escala, r.width * escala, r.height * escala);
 
     static Rect R(float x, float y, float w, float h) => new Rect(x, y, w, h);
 
+    void CargarArte()
+    {
+        imgPortada = Resources.Load<Texture2D>("portada");
+        imgLogo = Resources.Load<Texture2D>("logo");
+        imgMascota = Resources.Load<Texture2D>("mascota");
+    }
+
     void OnGUI()
     {
-        UI.Caja(R(0, 0, Screen.width, Screen.height), UI.Fondo);
         escala = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
         margen = new Vector2((Screen.width - 1280 * escala) / 2, (Screen.height - 720 * escala) / 2);
+        if (Time.unscaledTime < finCarga) { Carga(); return; }
+
+        UI.Fondo(Screen.width, Screen.height, Time.unscaledTime);
         GUI.matrix = Matrix4x4.TRS(margen, Quaternion.identity, new Vector3(escala, escala, 1));
         GUI.enabled = !Archivos.Ocupado;
 
-        // Barra superior
-        UI.Texto(R(30, 14, 300, 50), "DOBLACHO", 36, UI.Acento, TextAnchor.MiddleLeft, true);
-        GUI.enabled = GUI.enabled && !exportando;
-        if (UI.Boton(R(1070, 16, 180, 46), UI.Oscuro ? "Modo claro" : "Modo oscuro", null, 20))
-        {
-            UI.Oscuro = !UI.Oscuro;
-            PlayerPrefs.SetInt("oscuro", UI.Oscuro ? 1 : 0);
-        }
-        if (pantalla != Pantalla.Menu && UI.Boton(R(950, 16, 105, 46), "Salir", null, 20))
-        {
-            if (pantalla == Pantalla.Sala || pantalla == Pantalla.Partida) SalirSala();
-            else { DetenerEscena(); CerrarEditor(); pantalla = pantalla == Pantalla.Editor ? Pantalla.Paquetes : Pantalla.Menu; pagina = 0; }
-        }
-        if (sala != null && sala.Conectada) BarraDeVoz();
+        if (pantalla != pantallaAnterior) { pantallaAnterior = pantalla; cambioPantalla = Time.unscaledTime; }
+        BarraSuperior();
 
         switch (pantalla)
         {
@@ -46,148 +50,230 @@ public partial class Juego
             case Pantalla.Partida: PantallaPartida(); break;
             case Pantalla.Paquetes: PantallaPaquetes(); break;
             case Pantalla.Editor: PantallaEditor(); break;
-            case Pantalla.Ajustes: PantallaAjustes(); break;
+            case Pantalla.Ajustes: PantallaAyuda(); break;
         }
 
         GUI.enabled = true;
+        // destello corto al cambiar de pantalla
+        float p = (Time.unscaledTime - cambioPantalla) / 0.22f;
+        if (p < 1 && !exportando) UI.Caja(R(0, 70, 1280, 660), UI.Alfa(UI.Violeta, 0.35f * (1 - p)));
         if (Time.unscaledTime < avisoHasta && !exportando)
         {
-            UI.Caja(R(240, 650, 800, 58), UI.Tinta, 16);
-            UI.Texto(R(250, 650, 780, 58), aviso, 20, UI.Fondo);
+            UI.Panel(R(240, 636, 800, 62), UI.Sol, 20);
+            UI.Texto(R(260, 636, 760, 62), aviso, 22, UI.Borde);
         }
     }
 
-    void BarraDeVoz()
+    void Carga()
     {
-        if (UI.Boton(R(760, 16, 175, 46), chatActivo ? "Mic: ON" : "Mic: OFF", chatActivo ? UI.Acento2 : (Color?)null, 20))
-        {
-            if (!chatActivo && !micro.Encender()) Avisar("No hay microfono o falta el permiso");
-            else { chatActivo = !chatActivo; porMandar.Clear(); }
-        }
-        var hablan = estado.jugadores.Where(j => altavoces.TryGetValue(j.id, out var a) && Time.unscaledTime - a.UltimaVez < 0.6f)
-            .Select(j => j.nombre).ToArray();
-        if (hablan.Length > 0) UI.Texto(R(340, 16, 400, 46), "Habla: " + string.Join(", ", hablan), 20, UI.Acento2, TextAnchor.MiddleRight);
+        UI.Caja(R(0, 0, Screen.width, Screen.height), UI.C(0x24145a));
+        GUI.matrix = Matrix4x4.TRS(margen, Quaternion.identity, new Vector3(escala, escala, 1));
+        GUI.DrawTexture(R(0, 0, 1280, 720), imgPortada, ScaleMode.ScaleToFit);
+        float p = Mathf.Clamp01(Time.unscaledTime / Mathf.Max(0.1f, finCarga - 0.3f));
+        UI.Forma(R(430, 608, 420, 22), UI.C(0x3d3070), 11);
+        UI.Caja(R(430, 608, 420 * p, 22), UI.Sol, 11);
     }
 
-    bool verCodigo;
-
-    // El codigo se ve solo si se pide; copiar funciona igual
-    void BotonesCodigo(float x, float y, float ancho)
+    void BarraSuperior()
     {
-        UI.Texto(R(x, y, ancho, 60), verCodigo ? sala.Codigo : "* * * * * *", 44, UI.Acento, TextAnchor.MiddleCenter, true);
-        float medio = x + ancho / 2;
-        if (UI.Boton(R(medio - 155, y + 64, 150, 40), verCodigo ? "Ocultar" : "Mostrar", null, 18)) verCodigo = !verCodigo;
-        if (UI.Boton(R(medio + 5, y + 64, 150, 40), "Copiar", null, 18))
+        bool antes = GUI.enabled;
+        GUI.enabled = antes && !exportando;
+        if (pantalla != Pantalla.Menu) GUI.DrawTexture(R(20, 10, 235, 64), imgLogo, ScaleMode.ScaleToFit);
+        if (UI.Boton(R(1085, 18, 165, 42), UI.Oscuro ? "Modo claro" : "Modo oscuro", null, 19))
         {
-            GUIUtility.systemCopyBuffer = sala.Codigo;
-            Avisar("Codigo copiado");
+            UI.Oscuro = !UI.Oscuro;
+            PlayerPrefs.SetInt("oscuro", UI.Oscuro ? 1 : 0);
         }
+        if (pantalla != Pantalla.Menu && UI.Boton(R(960, 18, 105, 42), "Salir", UI.Coral, 19))
+        {
+            if (pantalla == Pantalla.Sala || pantalla == Pantalla.Partida) SalirSala();
+            else { DetenerEscena(); CerrarEditor(); pantalla = pantalla == Pantalla.Editor ? Pantalla.Paquetes : Pantalla.Menu; pagina = 0; }
+        }
+        if (sala != null && sala.Conectada)
+        {
+            if (UI.Boton(R(765, 18, 175, 42), chatActivo ? "Voz: ON" : "Voz: OFF", chatActivo ? UI.Menta : (Color?)null, 19, "mic"))
+            {
+                if (!chatActivo && !micro.Encender()) Avisar("No hay microfono o falta el permiso");
+                else { chatActivo = !chatActivo; porMandar.Clear(); }
+            }
+            var hablan = estado.jugadores.Where(j => altavoces.TryGetValue(j.id, out var a) && Time.unscaledTime - a.UltimaVez < 0.6f)
+                .Select(j => j.nombre).ToArray();
+            if (hablan.Length > 0) UI.Rotulo(R(300, 16, 440, 46), "Habla: " + string.Join(", ", hablan), 22, UI.Menta, TextAnchor.MiddleRight, 2);
+        }
+        GUI.enabled = antes;
     }
 
     void PantallaMenu()
     {
-        UI.Texto(R(0, 100, 1280, 50), "Dobla escenas con tus amigos", 30, UI.Tinta);
-        UI.Caja(R(390, 165, 500, 490), UI.Tarjeta, 24);
-        UI.Texto(R(390, 180, 500, 30), "Tu nombre", 20, UI.Suave);
-        nombre = UI.Entrada(R(440, 212, 400, 50), nombre, 14);
-        if (UI.Boton(R(440, 280, 400, 58), "Crear sala en linea", UI.Acento)) Conectar(true);
-        if (UI.Boton(R(440, 352, 400, 58), "Unirse con codigo", UI.Acento2)) pantalla = Pantalla.Unirse;
-        if (UI.Boton(R(440, 424, 400, 58), "Un solo celu / PC")) CrearLocal();
-        if (UI.Boton(R(440, 496, 400, 58), "Paquetes y videos")) { CargarPaquetes(); pantalla = Pantalla.Paquetes; pagina = 0; }
-        if (UI.Boton(R(440, 568, 400, 58), "Como se juega")) pantalla = Pantalla.Ajustes;
+        float t = Time.unscaledTime;
+        GUI.DrawTexture(R(40, 55, 660, 180), imgLogo, ScaleMode.ScaleToFit);
+        UI.Rotulo(R(40, 232, 660, 40), "Pon la voz. Roba la escena.", 30, UI.Blanco, TextAnchor.MiddleCenter, 2);
+        float sube = Mathf.Sin(t * 2.2f) * 9;
+        UI.Caja(R(150, 660, 230, 26), new Color(0, 0, 0, 0.25f), 13);
+        GUI.DrawTexture(R(75, 290 + sube, 390, 390), imgMascota, ScaleMode.ScaleToFit);
+        UI.Panel(R(425, 340 - sube, 265, 90), UI.Blanco, 30);
+        UI.Bola(430, 438 - sube, 12, UI.Blanco, 4);
+        UI.Texto(R(435, 340 - sube, 245, 90), Frases[(int)(t / 3) % Frases.Length], 30, UI.Borde, TextAnchor.MiddleCenter, true);
+
+        UI.Panel(R(750, 95, 470, 590));
+        UI.Texto(R(750, 110, 470, 32), "¿Cómo te llamas?", 22, UI.Suave);
+        nombre = UI.Entrada(R(795, 148, 380, 54), nombre, 14, 28);
+        if (UI.Boton(R(795, 232, 380, 70), "Crear sala en línea", UI.Coral, 30, "mas")) Conectar(true);
+        if (UI.Boton(R(795, 326, 380, 70), "Unirse con código", UI.Menta, 30, "gente")) pantalla = Pantalla.Unirse;
+        if (UI.Boton(R(795, 420, 380, 70), "Un solo aparato", UI.Violeta, 30, "cel")) CrearLocal();
+        if (UI.Boton(R(795, 514, 380, 62), "Mis videos y paquetes", UI.Sol, 24, "cine")) { CargarPaquetes(); pantalla = Pantalla.Paquetes; pagina = 0; }
+        if (UI.Boton(R(795, 600, 380, 58), "Cómo se juega", null, 23, "duda")) pantalla = Pantalla.Ajustes;
     }
 
     void PantallaUnirse()
     {
-        UI.Caja(R(390, 180, 500, 330), UI.Tarjeta, 24);
-        UI.Texto(R(390, 200, 500, 40), "Codigo de la sala", 26, UI.Tinta);
-        codigo = UI.Entrada(R(440, 260, 400, 70), codigo, 6, 40).ToUpperInvariant();
+        GUI.DrawTexture(R(150, 190, 360, 360), imgMascota, ScaleMode.ScaleToFit);
+        UI.Panel(R(560, 190, 560, 360));
+        UI.Rotulo(R(560, 215, 560, 50), "Entra a la sala", 40, UI.Sol);
+        UI.Texto(R(560, 272, 560, 30), "Escribe el código de 6 letras", 21, UI.Suave);
+        codigo = UI.Entrada(R(640, 315, 400, 84), codigo, 6, 52).ToUpperInvariant();
         GUI.enabled = codigo.Trim().Length == 6;
-        if (UI.Boton(R(440, 360, 400, 62), "Entrar", UI.Acento)) Conectar(false);
+        if (UI.Boton(R(640, 440, 400, 72), "¡ENTRAR!", UI.Menta, 34)) Conectar(false);
         GUI.enabled = true;
     }
 
-    void PantallaAjustes()
+    void PantallaAyuda()
     {
-        UI.Caja(R(190, 110, 900, 520), UI.Tarjeta, 24);
-        UI.Texto(R(230, 130, 820, 480),
-            "1. Crea una sala y pasa el codigo, o juega en un solo aparato.\n\n" +
-            "2. Elige una escena. Cada quien recibe sus lineas.\n\n" +
-            "3. Mira la guia, graba con tu voz y ponle un efecto.\n\n" +
-            "4. Estreno: se ve la escena con las voces de todos. Puedes guardarla como video.\n\n" +
-            "5. Voten por la mejor actuacion.\n\n" +
-            "Usa audifonos para que el chat de voz no haga eco.\n" +
-            "Para jugar escenas con video en linea, todos deben importar el mismo paquete .zip.", 23, UI.Tinta, TextAnchor.MiddleLeft);
+        UI.Rotulo(R(0, 80, 1280, 60), "Cómo se juega", 46, UI.Sol);
+        string[] titulos = { "Junta gente", "Elige escena", "Graba", "Estreno", "Voten" };
+        string[] textos =
+        {
+            "Crea una sala y pasa el código, o jueguen todos en un mismo aparato.",
+            "Hay escenas incluidas. También puedes usar tus propios videos.",
+            "Mira la guía, di tu línea y ponle un efecto a la voz.",
+            "Se ve la escena completa con sus voces. Se puede guardar como video.",
+            "Gana puntos la actuación que más guste."
+        };
+        Color[] cs = { UI.Coral, UI.Menta, UI.Violeta, UI.Sol, UI.Cielo };
+        for (int i = 0; i < 5; i++)
+        {
+            float x = 40 + i * 244;
+            UI.Panel(R(x, 185, 224, 350));
+            UI.Bola(x + 112, 240, 36, cs[i], 5);
+            UI.Texto(R(x + 72, 201, 80, 76), (i + 1).ToString(), 42, UI.Borde, TextAnchor.MiddleCenter, true);
+            UI.Texto(R(x + 8, 292, 208, 46), titulos[i], 28, UI.Tinta, TextAnchor.MiddleCenter, true);
+            UI.Texto(R(x + 16, 345, 192, 170), textos[i], 21, UI.Suave, TextAnchor.UpperCenter);
+        }
+        UI.Panel(R(190, 570, 900, 90));
+        UI.Texto(R(210, 570, 860, 90), "Usa audífonos para que el chat de voz no haga eco. Para jugar en línea con videos, todos deben importar el mismo paquete .zip.", 21, UI.Tinta);
+    }
+
+    // El codigo se ve solo si se pide; copiar funciona igual
+    void BotonesCodigo(float x, float y, float ancho)
+    {
+        UI.Texto(R(x, y, ancho, 28), "CÓDIGO DE SALA", 18, UI.Suave);
+        var caja = R(x + 20, y + 32, ancho - 40, 66);
+        UI.Forma(caja, UI.Campo, 18, 3);
+        if (verCodigo) UI.Texto(caja, sala.Codigo, 46, UI.Tinta, TextAnchor.MiddleCenter, true);
+        else for (int i = 0; i < 6; i++) UI.Bola(caja.x + caja.width / 2 - 85 + i * 34, caja.y + 33, 10, UI.Coral, 3);
+        if (UI.Boton(R(x + 20, y + 112, ancho / 2 - 28, 42), verCodigo ? "Ocultar" : "Mostrar", null, 20)) verCodigo = !verCodigo;
+        if (UI.Boton(R(x + ancho / 2 + 8, y + 112, ancho / 2 - 28, 42), "Copiar", UI.Sol, 20))
+        {
+            GUIUtility.systemCopyBuffer = sala.Codigo;
+            Avisar("Código copiado");
+        }
+    }
+
+    void Miniatura(Rect r, Escena e)
+    {
+        if (!e.EsVideo) { Dibujo.Escena(r, e, 0.5f, -1, 0, 0); return; }
+        UI.Caja(r, UI.Borde);
+        UI.Icono("cine", r.x + r.width / 2, r.y + r.height / 2, UI.Sol, UI.Borde);
     }
 
     void PantallaSala()
     {
         if (!local && (sala == null || !sala.Conectada || estado.jugadores.Count == 0))
         {
-            UI.Texto(R(0, 320, 1280, 60), anfitrion ? "Creando sala..." : "Buscando la sala...", 32, UI.Tinta);
+            float sube = Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4)) * 30;
+            GUI.DrawTexture(R(540, 210 - sube, 200, 200), imgMascota, ScaleMode.ScaleToFit);
+            UI.Rotulo(R(0, 430, 1280, 60), anfitrion ? "Creando sala..." : "Buscando la sala...", 40, UI.Blanco);
             return;
         }
         // Jugadores
-        UI.Caja(R(30, 90, 390, 610), UI.Tarjeta, 24);
+        UI.Panel(R(30, 90, 360, 605));
         if (local)
         {
-            UI.Texto(R(30, 100, 390, 40), "Jugadores", 26, UI.Tinta, TextAnchor.MiddleCenter, true);
+            UI.Texto(R(30, 102, 360, 40), "Jugadores", 30, UI.Tinta, TextAnchor.MiddleCenter, true);
             for (int i = 0; i < estado.jugadores.Count; i++)
-                estado.jugadores[i].nombre = UI.Entrada(R(50, 150 + i * 58, 350, 48), estado.jugadores[i].nombre, 14, 22);
-            if (estado.jugadores.Count < 8 && UI.Boton(R(50, 630, 170, 50), "+ Jugador"))
+            {
+                UI.Avatar(72, 174 + i * 56, 21, estado.jugadores[i].nombre, i);
+                estado.jugadores[i].nombre = UI.Entrada(R(108, 152 + i * 56, 262, 44), estado.jugadores[i].nombre, 14, 22);
+            }
+            if (estado.jugadores.Count < 8 && UI.Boton(R(52, 628, 150, 48), "+ Jugador", UI.Menta, 20))
                 estado.jugadores.Add(new Jugador { id = estado.jugadores.Max(j => j.id) + 1, nombre = "Jugador " + (estado.jugadores.Count + 1) });
-            if (estado.jugadores.Count > 1 && UI.Boton(R(230, 630, 170, 50), "- Quitar")) estado.jugadores.RemoveAt(estado.jugadores.Count - 1);
+            if (estado.jugadores.Count > 1 && UI.Boton(R(218, 628, 150, 48), "Quitar", null, 20)) estado.jugadores.RemoveAt(estado.jugadores.Count - 1);
         }
         else
         {
-            UI.Texto(R(30, 100, 390, 26), "Codigo de sala", 18, UI.Suave);
-            BotonesCodigo(30, 124, 390);
+            BotonesCodigo(30, 100, 360);
             for (int i = 0; i < estado.jugadores.Count; i++)
             {
                 var j = estado.jugadores[i];
-                UI.Texto(R(60, 245 + i * 52, 340, 44), j.nombre + (i == 0 ? "  (anfitrion)" : "") + (j.tieneEscena ? "" : "  - sin paquete") +
-                    (j.puntos > 0 ? "  " + j.puntos + " pts" : ""), 22, j.tieneEscena ? UI.Tinta : UI.Acento, TextAnchor.MiddleLeft);
+                float y = 290 + i * 49;
+                UI.Avatar(74, y + 22, 20, j.nombre, i);
+                UI.Texto(R(106, y, 190, 44), j.nombre, 22, j.tieneEscena ? UI.Tinta : UI.Coral, TextAnchor.MiddleLeft, true);
+                UI.Texto(R(240, y, 128, 44), !j.tieneEscena ? "sin paquete" : j.puntos > 0 ? j.puntos + " pts" : i == 0 ? "anfitrión" : "", 17, UI.Suave, TextAnchor.MiddleRight);
             }
         }
 
         if (!anfitrion)
         {
-            UI.Caja(R(450, 90, 800, 610), UI.Tarjeta, 24);
             var e = Actual();
-            UI.Texto(R(450, 120, 800, 40), "Escena elegida: " + estado.titulo, 28, UI.Tinta);
-            if (e == null) UI.Texto(R(500, 300, 700, 100), "Te falta este paquete. Pidele el .zip al anfitrion e importalo en Paquetes y videos.", 24, UI.Acento);
-            else if (!e.EsVideo) Dibujo.Escena(R(530, 190, 640, 360), e, Time.time, -1, 0, 0);
-            UI.Texto(R(450, 600, 800, 40), "Esperando que el anfitrion empiece...", 22, UI.Suave);
+            UI.Rotulo(R(420, 84, 830, 50), estado.titulo, 34, UI.Sol);
+            if (e == null) { UI.Panel(R(460, 260, 750, 150)); UI.Texto(R(490, 260, 690, 150), "Te falta este paquete. Pídele el .zip al anfitrión e impórtalo en Mis videos.", 26, UI.Coral); }
+            else
+            {
+                var marco = R(450, 150, 790, 444);
+                UI.Panel(marco, UI.Borde, 8);
+                float ciclo = Time.unscaledTime % e.Duracion;
+                var l = e.lineas.FirstOrDefault(x => ciclo >= x.inicio && ciclo < x.inicio + x.dur);
+                if (!e.EsVideo) Dibujo.Escena(marco, e, Time.unscaledTime, l?.quien ?? -1, l?.gesto ?? 0, Mathf.Abs(Mathf.Sin(ciclo * 13)));
+                else Miniatura(marco, e);
+            }
+            UI.Rotulo(R(420, 625, 830, 40), "Esperando que el anfitrión empiece...", 26, UI.Blanco, TextAnchor.MiddleCenter, 2);
             return;
         }
 
         // Elegir escena
+        UI.Rotulo(R(420, 82, 830, 48), "Elige la escena", 36, UI.Sol);
         var todas = TodasLasEscenas();
-        pagina = Mathf.Clamp(pagina, 0, (todas.Count - 1) / 8);
-        for (int k = 0; k < 8 && pagina * 8 + k < todas.Count; k++)
+        int paginas = (todas.Count + 5) / 6;
+        pagina = Mathf.Clamp(pagina, 0, paginas - 1);
+        for (int k = 0; k < 6 && pagina * 6 + k < todas.Count; k++)
         {
-            var e = todas[pagina * 8 + k];
-            var r = R(450 + (k % 2) * 405, 90 + (k / 2) * 125, 395, 112);
+            var e = todas[pagina * 6 + k];
+            var r = R(420 + (k % 3) * 282, 143 + (k / 3) * 232, 266, 212);
             bool elegida = estado.escena == e.id;
-            if (UI.Boton(r, "", elegida ? UI.Acento : (Color?)null)) { estado.escena = e.id; estado.titulo = e.titulo; ultimoEnvio = 0; }
-            var tinta = elegida ? Color.white : UI.Tinta;
-            UI.Texto(R(r.x + 10, r.y + 10, r.width - 20, 56), e.titulo, 24, tinta, TextAnchor.MiddleCenter, true);
-            UI.Texto(R(r.x + 10, r.y + 70, r.width - 20, 30),
-                e.personajes.Count + " personajes - " + e.lineas.Count + " lineas" + (e.EsVideo ? " - video" : ""), 18, tinta);
+            UI.Panel(r, elegida ? UI.Sol : UI.Tarjeta, 18);
+            var foto = R(r.x + 9, r.y + 9, 248, 140);
+            UI.Caja(UI.Crecer(foto, 3), UI.Borde, 6);
+            Miniatura(foto, e);
+            var tinta = elegida ? UI.Borde : UI.Tinta;
+            UI.Texto(R(r.x + 6, r.y + 152, r.width - 12, 34), e.titulo, e.titulo.Length > 24 ? 17 : 20, tinta, TextAnchor.MiddleCenter, true);
+            UI.Texto(R(r.x + 6, r.y + 184, r.width - 12, 22), e.personajes.Count + " voces · " + e.lineas.Count + " líneas" + (e.EsVideo ? " · video" : ""), 15, elegida ? UI.Borde : UI.Suave);
+            if (GUI.Button(r, GUIContent.none, GUIStyle.none)) { estado.escena = e.id; estado.titulo = e.titulo; ultimoEnvio = 0; }
         }
         GUI.enabled = pagina > 0;
-        if (UI.Boton(R(450, 610, 90, 60), "<")) pagina--;
-        GUI.enabled = (pagina + 1) * 8 < todas.Count;
-        if (UI.Boton(R(550, 610, 90, 60), ">")) pagina++;
+        if (UI.Boton(R(424, 624, 70, 56), "<", null, 30)) pagina--;
+        GUI.enabled = pagina + 1 < paginas;
+        if (UI.Boton(R(600, 624, 70, 56), ">", null, 30)) pagina++;
+        GUI.enabled = true;
+        UI.Rotulo(R(494, 624, 106, 56), (pagina + 1) + " / " + paginas, 24, UI.Blanco, TextAnchor.MiddleCenter, 2);
         GUI.enabled = Actual() != null && estado.jugadores.All(j => j.tieneEscena);
-        if (UI.Boton(R(860, 610, 390, 60), "EMPEZAR", UI.Acento2, 30)) Empezar();
+        if (UI.Boton(R(860, 618, 386, 66), "¡EMPEZAR!", UI.Coral, 38)) Empezar();
         GUI.enabled = true;
     }
 
     void PantallaPartida()
     {
         var e = Actual();
-        if (e == null) { UI.Texto(R(0, 300, 1280, 80), "Te falta el paquete de esta escena. Espera la siguiente ronda.", 26, UI.Tinta); return; }
+        if (e == null) { UI.Rotulo(R(0, 300, 1280, 80), "Te falta el paquete de esta escena. Espera la siguiente ronda.", 30, UI.Blanco); return; }
         if (estado.fase == Grabando) FaseGrabar(e);
         else if (estado.fase == Estreno) FaseEstreno(e);
         else FaseVotos(e);
@@ -195,113 +281,142 @@ public partial class Juego
 
     void FaseGrabar(Escena e)
     {
-        var escenario = R(40, 80, 800, 450);
+        var escenario = R(40, 90, 800, 450);
         // Mi siguiente linea pendiente
         if (miLinea < 0)
             for (int i = 0; i < estado.duenos.Count && i < e.lineas.Count; i++)
                 if (!tomas.ContainsKey(i) && (local || estado.duenos[i] == MiId)) { miLinea = i; break; }
 
         Panel(e);
+        UI.Panel(escenario, UI.Borde, 10);
         if (miLinea < 0 || miLinea >= e.lineas.Count)
         {
             Escenario(escenario, e, 0.1f);
-            UI.Texto(R(40, 560, 800, 60), "Listo! Esperando a los demas...", 30, UI.Tinta);
+            UI.Rotulo(R(40, 570, 800, 70), "¡Listo! Esperando a los demás...", 38, UI.Sol);
             return;
         }
         var l = e.lineas[miLinea];
         float t = sonando != null ? reloj : l.inicio + 0.05f;
         Escenario(escenario, e, t);
 
-        var quien = estado.jugadores.FirstOrDefault(j => j.id == estado.duenos[miLinea]);
-        string turno = local && quien != null ? "Le toca a " + quien.nombre + " - " : "Te toca - ";
-        UI.Texto(R(40, 535, 800, 34), turno + "personaje: " + e.personajes[l.quien] + " (" + l.dur.ToString("0.#") + " s)", 22, UI.Suave);
+        int indice = estado.jugadores.FindIndex(j => j.id == estado.duenos[miLinea]);
+        if (indice >= 0) UI.Avatar(66, 570, 19, estado.jugadores[indice].nombre, indice);
+        string turno = local && indice >= 0 ? "Le toca a " + estado.jugadores[indice].nombre : "Te toca";
+        UI.Rotulo(R(96, 551, 740, 38), turno + ": " + e.personajes[l.quien] + "  (" + l.dur.ToString("0.#") + " s)", 25, UI.Blanco, TextAnchor.MiddleLeft, 2);
 
         if (paso == Paso.Cuenta)
         {
-            UI.Circulo(440, 300, 70, UI.Acento);
-            UI.Texto(R(340, 230, 200, 140), Mathf.CeilToInt(cuenta).ToString(), 80, Color.white, TextAnchor.MiddleCenter, true);
+            float salto = cuenta - Mathf.Floor(cuenta);
+            UI.Bola(440, 315, 70 + salto * 18, UI.Coral, 7);
+            UI.Rotulo(R(340, 245, 200, 140), Mathf.CeilToInt(cuenta).ToString(), 90, UI.Blanco, TextAnchor.MiddleCenter, 5);
         }
         if (paso == Paso.Grabando)
         {
-            UI.Caja(R(40, 580, 800, 26), UI.Campo, 13);
-            UI.Caja(R(40, 580, 800 * Mathf.Clamp01((reloj - l.inicio) / l.dur), 26), UI.Acento, 13);
-            UI.Texto(R(40, 612, 800, 34), "GRABANDO... habla ahora", 26, UI.Acento, TextAnchor.MiddleCenter, true);
-            UI.Circulo(810, 630, 8 + micro.Nivel * 80, UI.Acento2);
+            UI.Forma(R(44, 598, 792, 58), UI.Tarjeta, 18);
+            for (int i = 0; i < onda.Length; i++)
+            {
+                float alto = 5 + Mathf.Clamp01(onda[i] * 6) * 46;
+                UI.Caja(R(60 + i * 16, 627 - alto / 2, 10, alto), UI.Menta, 5);
+            }
+            UI.Forma(R(44, 668, 792, 20), UI.Campo, 10, 3);
+            UI.Caja(R(44, 668, 792 * Mathf.Clamp01((reloj - l.inicio) / l.dur), 20), UI.Coral, 10);
+            UI.Forma(R(60, 104, 170, 40), UI.Coral, 20);
+            UI.Circulo(84, 124, 9, Mathf.Repeat(Time.unscaledTime, 1) < 0.6f ? Color.white : UI.Borde);
+            UI.Texto(R(98, 104, 124, 40), "GRABANDO", 22, Color.white, TextAnchor.MiddleLeft, true);
             return;
         }
         GUI.enabled = paso != Paso.Cuenta;
         if (paso == Paso.Revisando)
         {
             for (int i = 0; i < Sonido.Efectos.Length; i++)
-                if (UI.Boton(R(40 + i * 135, 572, 125, 44), Sonido.Efectos[i], efecto == i ? UI.Acento2 : (Color?)null, 18))
+                if (UI.Boton(R(44 + i * 134, 596, 122, 38), Sonido.Efectos[i], efecto == i ? UI.Menta : (Color?)null, 18))
                 {
                     efecto = i;
                     Escuchar();
                 }
-            if (UI.Boton(R(40, 636, 250, 60), "Escuchar")) Escuchar();
-            if (UI.Boton(R(315, 636, 250, 60), "Repetir")) Grabar();
-            if (UI.Boton(R(590, 636, 250, 60), "Enviar", UI.Acento)) Entregar();
+            if (UI.Boton(R(44, 650, 250, 52), "Escuchar", UI.Violeta, 26)) Escuchar();
+            if (UI.Boton(R(315, 650, 250, 52), "Repetir", null, 26)) Grabar();
+            if (UI.Boton(R(586, 650, 250, 52), "¡Enviar!", UI.Coral, 28)) Entregar();
         }
         else
         {
-            if (UI.Boton(R(140, 600, 270, 70), "Ver guia")) { Reproducir(e, l.inicio, l.inicio + l.dur, false); paso = Paso.Guia; }
-            if (UI.Boton(R(470, 600, 270, 70), "GRABAR", UI.Acento, 30)) Grabar();
+            if (UI.Boton(R(140, 610, 270, 72), "Ver guía", UI.Violeta, 30)) { Reproducir(e, l.inicio, l.inicio + l.dur, false); paso = Paso.Guia; }
+            if (UI.Boton(R(470, 610, 270, 72), "GRABAR", UI.Coral, 36, "mic")) Grabar();
         }
         GUI.enabled = true;
     }
 
     void Panel(Escena e)
     {
-        UI.Caja(R(870, 80, 380, 616), UI.Tarjeta, 24);
-        UI.Texto(R(870, 90, 380, 60), e.titulo, 24, UI.Tinta, TextAnchor.MiddleCenter, true);
+        UI.Panel(R(875, 90, 375, 600));
+        UI.Texto(R(885, 102, 355, 56), e.titulo, 26, UI.Tinta, TextAnchor.MiddleCenter, true);
         for (int i = 0; i < estado.jugadores.Count; i++)
         {
             var j = estado.jugadores[i];
             int total = estado.duenos.Count(d => d == j.id);
             int hechas = Enumerable.Range(0, estado.duenos.Count).Count(k => estado.duenos[k] == j.id && tomas.ContainsKey(k));
-            UI.Texto(R(895, 160 + i * 48, 340, 44), j.nombre + ":  " + hechas + " / " + total, 22,
-                hechas >= total ? UI.Acento2 : UI.Tinta, TextAnchor.MiddleLeft);
+            float y = 168 + i * 54;
+            UI.Avatar(918, y + 22, 19, j.nombre, i);
+            UI.Texto(R(948, y, 200, 24), j.nombre, 20, UI.Tinta, TextAnchor.MiddleLeft, true);
+            UI.Texto(R(1140, y, 85, 24), hechas + "/" + total, 18, UI.Suave, TextAnchor.MiddleRight);
+            UI.Forma(R(950, y + 30, 274, 11), UI.Campo, 6, 2);
+            if (hechas > 0) UI.Caja(R(950, y + 30, 274f * hechas / Mathf.Max(1, total), 11), UI.Menta, 6);
         }
-        if (anfitrion && !local && UI.Boton(R(895, 625, 330, 54), "Estrenar ya", null, 20)) Fase(Estreno);
+        if (anfitrion && !local && UI.Boton(R(900, 622, 325, 48), "Estrenar ya", null, 22)) Fase(Estreno);
+    }
+
+    void Cortinas()
+    {
+        for (int lado = 0; lado < 2; lado++)
+            for (int i = 0; i < 4; i++)
+            {
+                float x = lado == 0 ? i * 30 - 20 : 1270 - i * 30;
+                UI.Caja(R(x, 66, 34, 670 - i * 14), i % 2 == 0 ? UI.C(0xc4213f) : UI.C(0x9c1631), 16);
+            }
     }
 
     void FaseEstreno(Escena e)
     {
-        var grande = R(144, 74, 992, 558);
+        var grande = R(144, 76, 992, 558);
+        if (!exportando) Cortinas();
+        UI.Panel(grande, UI.Borde, 8);
         Escenario(grande, e, sonando != null ? reloj : e.Duracion - 0.01f);
         if (exportando) return; // los botones quedan fuera del video
         GUI.enabled = sonando == null;
-        if (UI.Boton(R(144, 646, 260, 56), "Ver de nuevo")) Reproducir(e, 0, e.Duracion, true);
-        if (UI.Boton(R(430, 646, 330, 56), "Guardar como video")) StartCoroutine(Exportar(e, grande));
+        if (UI.Boton(R(150, 652, 260, 52), "Ver de nuevo", UI.Violeta, 25)) Reproducir(e, 0, e.Duracion, true);
+        if (UI.Boton(R(440, 652, 330, 52), "Guardar como video", UI.Sol, 25, "cine")) StartCoroutine(Exportar(e, grande));
         GUI.enabled = true;
         if (anfitrion)
         {
-            if (UI.Boton(R(876, 646, 260, 56), estado.jugadores.Count > 1 ? "Votar" : "Terminar", UI.Acento))
+            if (UI.Boton(R(870, 652, 260, 52), estado.jugadores.Count > 1 ? "¡A votar!" : "Terminar", UI.Coral, 28))
             {
                 if (estado.jugadores.Count > 1) { votante = 0; Fase(Votando); }
                 else Fase(Lobby);
             }
         }
-        else UI.Texto(R(780, 646, 356, 56), "El anfitrion abre la votacion", 20, UI.Suave);
+        else UI.Rotulo(R(790, 652, 340, 52), "El anfitrión abre la votación", 20, UI.Blanco, TextAnchor.MiddleCenter, 2);
     }
-
-    int votante;
 
     void FaseVotos(Escena e)
     {
-        UI.Caja(R(340, 90, 600, 610), UI.Tarjeta, 24);
         if (estado.fase == Votando)
         {
             var yo = local ? estado.jugadores[Mathf.Clamp(votante, 0, estado.jugadores.Count - 1)]
                 : estado.jugadores.FirstOrDefault(j => j.id == MiId);
             if (yo == null) return;
-            UI.Texto(R(340, 100, 600, 50), (local ? yo.nombre + ", quien" : "Quien") + " actuo mejor?", 30, UI.Tinta, TextAnchor.MiddleCenter, true);
-            int fila = 0;
-            foreach (var j in estado.jugadores.ToList())
+            UI.Rotulo(R(0, 90, 1280, 60), (local ? yo.nombre + ", ¿quién" : "¿Quién") + " actuó mejor?", 46, UI.Sol);
+            var otros = estado.jugadores.Where(j => j.id != yo.id).ToList();
+            int columnas = Mathf.Min(4, Mathf.Max(1, otros.Count));
+            for (int n = 0; n < otros.Count; n++)
             {
-                if (j.id == yo.id) continue;
+                var j = otros[n];
+                int enFila = Mathf.Min(columnas, otros.Count - n / columnas * columnas);
+                var r = R(640 - enFila * 125 + n % columnas * 250 + 10, 190 + n / columnas * 210, 230, 185);
                 bool elegido = !local && miVoto == j.id;
-                if (UI.Boton(R(440, 165 + fila++ * 62, 400, 52), j.nombre, elegido ? UI.Acento2 : (Color?)null))
+                UI.Panel(r, elegido ? UI.Menta : UI.Tarjeta);
+                UI.Avatar(r.x + 115, r.y + 70, 46, j.nombre, estado.jugadores.IndexOf(j));
+                UI.Texto(R(r.x + 8, r.y + 128, 214, 44), j.nombre, 28, elegido ? UI.Borde : UI.Tinta, TextAnchor.MiddleCenter, true);
+                if (GUI.Button(r, GUIContent.none, GUIStyle.none))
                 {
                     if (!local) miVoto = j.id;
                     else
@@ -312,19 +427,29 @@ public partial class Juego
                     }
                 }
             }
-            if (anfitrion && !local && UI.Boton(R(440, 630, 400, 50), "Cerrar votacion", null, 20)) Contar();
+            if (anfitrion && !local && UI.Boton(R(440, 628, 400, 52), "Cerrar votación", null, 24)) Contar();
         }
         else
         {
-            UI.Texto(R(340, 100, 600, 50), "Puntajes", 34, UI.Tinta, TextAnchor.MiddleCenter, true);
-            int fila = 0;
-            foreach (var j in estado.jugadores.OrderByDescending(x => x.puntos))
+            float t = Time.unscaledTime;
+            Color[] cs = { UI.Coral, UI.Menta, UI.Sol, UI.Violeta, UI.Cielo };
+            for (int i = 0; i < 90; i++)
+                UI.Caja(R(Mathf.Repeat(i * 0.618f, 1) * 1280 + Mathf.Sin(t * 2 + i) * 18, Mathf.Repeat(i * 0.137f + t * (0.12f + i % 5 * 0.025f), 1) * 720, 9, 15), cs[i % 5], 3);
+            UI.Rotulo(R(0, 80, 1280, 70), "¡Resultados!", 58, UI.Sol);
+            var orden = estado.jugadores.OrderByDescending(x => x.puntos).ToList();
+            float[] px = { 530, 300, 760 }; float[] alto = { 230, 165, 125 };
+            for (int n = 0; n < Mathf.Min(3, orden.Count); n++)
             {
-                UI.Texto(R(440, 165 + fila * 56, 280, 50), (fila + 1) + ". " + j.nombre, 28, fila == 0 ? UI.Acento : UI.Tinta, TextAnchor.MiddleLeft);
-                UI.Texto(R(720, 165 + fila * 56, 120, 50), j.puntos.ToString(), 28, UI.Tinta, TextAnchor.MiddleRight);
-                fila++;
+                var j = orden[n];
+                float top = 590 - alto[n];
+                UI.Panel(R(px[n], top, 220, alto[n]), cs[n == 0 ? 2 : n == 1 ? 1 : 0], 14);
+                UI.Rotulo(R(px[n], top + 12, 220, 70), (n + 1).ToString(), 56, UI.Blanco);
+                UI.Texto(R(px[n], top + alto[n] - 46, 220, 36), j.puntos + " pts", 26, UI.Borde, TextAnchor.MiddleCenter, true);
+                UI.Avatar(px[n] + 110, top - 82, 42, j.nombre, estado.jugadores.IndexOf(j));
+                UI.Rotulo(R(px[n] - 10, top - 38, 240, 34), j.nombre, 28, UI.Blanco, TextAnchor.MiddleCenter, 2);
             }
-            if (anfitrion && UI.Boton(R(440, 630, 400, 54), "Otra ronda", UI.Acento)) Fase(Lobby);
+            if (orden.Count > 3) UI.Rotulo(R(0, 594, 1280, 30), string.Join("   ", orden.Skip(3).Select(j => j.nombre + " " + j.puntos).ToArray()), 20, UI.Blanco, TextAnchor.MiddleCenter, 2);
+            if (anfitrion && UI.Boton(R(440, 634, 400, 56), "Otra ronda", UI.Coral, 32)) Fase(Lobby);
         }
     }
 }
